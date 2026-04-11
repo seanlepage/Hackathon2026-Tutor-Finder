@@ -8,13 +8,8 @@ const port = 3000;
 // Middleware to parse incoming JSON requests
 app.use(express.json());
 
-/**
- * Home route
- * Responds with a welcome message when the root URL is accessed.
- */
-app.get("/", (req, res) => {
-	res.status(200).json({ message: "Hello from the Students Server!" });
-});
+// Serve frontend files from public/
+app.use(express.static("public"));
 
 /**
  * Indicate the router for the endpoint.
