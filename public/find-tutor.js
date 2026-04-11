@@ -1,4 +1,6 @@
-const tutors = [];
+import { getAllTutors } from "../src/controller";
+
+const tutors = getAllTutors();
 
 const nameSearch = document.getElementById("nameSearch");
 const subjectFilter = document.getElementById("subjectFilter");
