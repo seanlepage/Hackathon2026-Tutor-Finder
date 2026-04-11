@@ -3,6 +3,7 @@ import {
 	createStudent,
 	deleteStudent,
 	getAllStudents,
+	getAllTutors,
 	getOneStudent,
 	seedStudents,
 	updateStudent,
@@ -21,5 +22,7 @@ studentRouter.post("/seed", seedStudents);
 studentRouter.put("/:id", updateStudent);
 
 studentRouter.delete("/:id", deleteStudent);
+
+studentRouter.get("/tutors", getAllTutors);
 
 export default studentRouter;

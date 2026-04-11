@@ -1,34 +1,4 @@
-const tutors = [
-	{ name: "Olivia Chen", subject: "math", type: "online", cost: 40 },
-	{ name: "James Wilson", subject: "science", type: "inperson", cost: 50 },
-	{ name: "Sophia Martinez", subject: "english", type: "online", cost: 28 },
-	{ name: "Benjamin Lee", subject: "math", type: "inperson", cost: 60 },
-	{ name: "Isabella Thompson", subject: "science", type: "online", cost: 35 },
-
-	{ name: "Lucas Anderson", subject: "english", type: "inperson", cost: 45 },
-	{ name: "Emma White", subject: "math", type: "online", cost: 32 },
-	{ name: "Mason Harris", subject: "science", type: "inperson", cost: 55 },
-	{ name: "Amelia Clark", subject: "english", type: "online", cost: 30 },
-	{ name: "Henry Lewis", subject: "math", type: "inperson", cost: 65 },
-
-	{ name: "Charlotte Walker", subject: "science", type: "online", cost: 38 },
-	{ name: "Daniel Hall", subject: "english", type: "inperson", cost: 42 },
-	{ name: "Harper Young", subject: "math", type: "online", cost: 33 },
-	{ name: "Matthew King", subject: "science", type: "inperson", cost: 58 },
-	{ name: "Evelyn Scott", subject: "english", type: "online", cost: 29 },
-
-	{ name: "Sebastian Adams", subject: "math", type: "inperson", cost: 70 },
-	{ name: "Abigail Baker", subject: "science", type: "online", cost: 36 },
-	{ name: "Jack Nelson", subject: "english", type: "inperson", cost: 40 },
-	{ name: "Ella Carter", subject: "math", type: "online", cost: 31 },
-	{ name: "David Mitchell", subject: "science", type: "inperson", cost: 62 },
-
-	{ name: "Grace Perez", subject: "english", type: "online", cost: 27 },
-	{ name: "Logan Roberts", subject: "math", type: "inperson", cost: 68 },
-	{ name: "Lily Turner", subject: "science", type: "online", cost: 34 },
-	{ name: "Owen Phillips", subject: "english", type: "inperson", cost: 44 },
-	{ name: "Zoe Campbell", subject: "math", type: "online", cost: 29 },
-];
+const tutors = [];
 
 const nameSearch = document.getElementById("nameSearch");
 const subjectFilter = document.getElementById("subjectFilter");
@@ -88,6 +58,13 @@ function renderTutors() {
 		.join("");
 }
 
+async function loadTutors() {
+	const res = await fetch("/students/tutors");
+	const data = await res.json();
+	tutors = data.tutors;
+	renderTutors();
+}
+
 filterToggle.addEventListener("click", () => {
 	const isOpen = filtersPopover.classList.toggle("open");
 	filtersPopover.setAttribute("aria-hidden", String(!isOpen));
@@ -100,4 +77,5 @@ filterToggle.addEventListener("click", () => {
 	},
 );
 
+loadTutors();
 renderTutors();

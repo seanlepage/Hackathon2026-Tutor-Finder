@@ -11,6 +11,7 @@ import {
 	updateOneStudent,
 	deleteOne,
 	resetSeedData,
+	getAllTutorsDetailed,
 } from "./model";
 import { ObjectId } from "mongodb";
 
@@ -368,6 +369,18 @@ export const seedStudents = async (req: Request, res: Response) => {
 	} catch (error) {
 		console.error("Error reseeding students:", error);
 		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+export const getAllTutors = async (req: Request, res: Response) => {
+	try {
+		const tutors = await getAllTutorsDetailed();
+		res.status(200).json({ success: true, tutors });
+	} catch (error) {
+		res.status(500).json({
 			success: false,
 			message: "Internal server error",
 		});
