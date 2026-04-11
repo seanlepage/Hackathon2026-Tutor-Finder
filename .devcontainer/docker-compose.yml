@@ -4,8 +4,6 @@
 # with a custom SQL script during its first run. The network mode allows seamless communication
 # between the two services.
 
-version: "3.8" # Specifies the version of the Compose file format.
-
 services:
     # Defines the 'node' service
     node:
@@ -27,7 +25,6 @@ services:
     # MongoDB service
     mongodb:
         image: mongo #uses mongodb latest version from Docker Hub
-        container_name: mongodb
         ports:
             - "27017:27017" # Expose MongoDB on port 27017
         environment:
@@ -36,7 +33,7 @@ services:
             MONGO_INITDB_DATABASE: "mydatabase"
         volumes:
             - mongodb-data:/data/db
-            
+
 # Volumes to persist on  MongoDB data
 volumes:
     mongodb-data:

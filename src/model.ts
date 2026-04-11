@@ -1,8 +1,6 @@
 /**
- * Model for the Pokemon. This is a simplified version of an actual
- * model that may be used in a larger application. The database is
- * represented as an array of Pokemon objects and is reset every time
- * the server restarts.
+ * Model for students. This is a simplified version of an actual
+ * model that may be used in a larger application.
  */
 import {
 	Collection,
@@ -11,32 +9,320 @@ import {
 	MongoError,
 	DeleteResult,
 } from "mongodb";
-import { resourceLimits } from "worker_threads";
 
-let pokemonCollection: Collection<Pokemon> | undefined;
+let studentsCollection: Collection<Student> | undefined;
 let client: MongoClient;
 
 /**
- * Interface representing a Pokemon object.
+ * Allowed role values.
  */
-export interface Pokemon {
+export type Role = "Tutor" | "Student";
+
+/**
+ * Interface representing a person in the students collection.
+ * A person can be a student, tutor, or both.
+ */
+export interface Student {
 	_id?: ObjectId;
-	name: string;
-	type: string;
+	roles: Role[];
+	firstName: string;
+	lastName: string;
+	email: string;
+	passwordHash: string;
+	program: string;
+	tutorIds: ObjectId[];
+	studentIds: ObjectId[];
+}
+
+export interface StudentProfile {
+	_id?: ObjectId;
+	roles: Role[];
+	firstName: string;
+	lastName: string;
+	email: string;
+	program: string;
+}
+
+export interface StudentDetails extends Student {
+	tutors: StudentProfile[];
+	students: StudentProfile[];
 }
 
 /**
- * In-memory database representation.
- * This array will be the intial document added to our collection of Pokemon.
+ * Initial documents added to our students collection.
  */
-export const database: Pokemon[] = [{ name: "Pikachu", type: "Electric" }];
+const mayaId = new ObjectId();
+const liamId = new ObjectId();
+const noaId = new ObjectId();
+const emmaId = new ObjectId();
+
+export const database: Student[] = [
+	{
+		_id: mayaId,
+		roles: ["Student"],
+		firstName: "Maya",
+		lastName: "Patel",
+		email: "maya.patel@example.edu",
+		passwordHash: "hash_maya",
+		program: "Computer Science",
+		tutorIds: [liamId, noaId],
+		studentIds: [],
+	},
+	{
+		_id: liamId,
+		roles: ["Tutor"],
+		firstName: "Liam",
+		lastName: "Chen",
+		email: "liam.chen@example.edu",
+		passwordHash: "hash_liam",
+		program: "Software Engineering",
+		tutorIds: [],
+		studentIds: [mayaId, emmaId],
+	},
+	{
+		_id: noaId,
+		roles: ["Tutor", "Student"],
+		firstName: "Noa",
+		lastName: "Rivera",
+		email: "noa.rivera@example.edu",
+		passwordHash: "hash_noa",
+		program: "Data Science",
+		tutorIds: [liamId],
+		studentIds: [mayaId],
+	},
+	{
+		_id: emmaId,
+		roles: ["Student"],
+		firstName: "Emma",
+		lastName: "Lopez",
+		email: "emma.lopez@example.edu",
+		passwordHash: "hash_emma",
+		program: "Information Systems",
+		tutorIds: [liamId],
+		studentIds: [],
+	},
+];
+
+function uniqueIds(ids: ObjectId[]): ObjectId[] {
+	const byHex = new Map<string, ObjectId>();
+	for (const id of ids) {
+		byHex.set(id.toHexString(), id);
+	}
+	return Array.from(byHex.values());
+}
+
+function idDiff(nextIds: ObjectId[], prevIds: ObjectId[]): ObjectId[] {
+	const prevSet = new Set(prevIds.map((id) => id.toHexString()));
+	return nextIds.filter((id) => !prevSet.has(id.toHexString()));
+}
+
+async function syncStudentRelations(
+	currentId: ObjectId,
+	previous: Student | null,
+	next: Student,
+) {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+
+	const currentHex = currentId.toHexString();
+
+	const prevTutorIds = uniqueIds(previous?.tutorIds ?? []).filter(
+		(id) => id.toHexString() !== currentHex,
+	);
+	const nextTutorIds = uniqueIds(next.tutorIds ?? []).filter(
+		(id) => id.toHexString() !== currentHex,
+	);
+
+	const prevStudentIds = uniqueIds(previous?.studentIds ?? []).filter(
+		(id) => id.toHexString() !== currentHex,
+	);
+	const nextStudentIds = uniqueIds(next.studentIds ?? []).filter(
+		(id) => id.toHexString() !== currentHex,
+	);
+
+	const tutorsToAdd = idDiff(nextTutorIds, prevTutorIds);
+	const tutorsToRemove = idDiff(prevTutorIds, nextTutorIds);
+	const studentsToAdd = idDiff(nextStudentIds, prevStudentIds);
+	const studentsToRemove = idDiff(prevStudentIds, nextStudentIds);
+
+	if (tutorsToAdd.length > 0) {
+		await studentsCollection.updateMany(
+			{ _id: { $in: tutorsToAdd } },
+			{ $addToSet: { studentIds: currentId } },
+		);
+	}
+
+	if (tutorsToRemove.length > 0) {
+		await studentsCollection.updateMany(
+			{ _id: { $in: tutorsToRemove } },
+			{ $pull: { studentIds: currentId } },
+		);
+	}
+
+	if (studentsToAdd.length > 0) {
+		await studentsCollection.updateMany(
+			{ _id: { $in: studentsToAdd } },
+			{ $addToSet: { tutorIds: currentId } },
+		);
+	}
+
+	if (studentsToRemove.length > 0) {
+		await studentsCollection.updateMany(
+			{ _id: { $in: studentsToRemove } },
+			{ $pull: { tutorIds: currentId } },
+		);
+	}
+
+	// Keep the current record normalized as well.
+	await studentsCollection.updateOne(
+		{ _id: currentId },
+		{
+			$set: {
+				tutorIds: nextTutorIds,
+				studentIds: nextStudentIds,
+			},
+		},
+	);
+}
+
+async function removeAllRelationsForStudent(currentId: ObjectId) {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+
+	await studentsCollection.updateMany(
+		{},
+		{
+			$pull: {
+				tutorIds: currentId,
+				studentIds: currentId,
+			},
+		},
+	);
+}
+
+function toProfile(student: Student): StudentProfile {
+	const normalized = normalizeStudentDocument(student as Partial<Student>);
+
+	return {
+		_id: normalized._id,
+		roles: normalized.roles,
+		firstName: normalized.firstName,
+		lastName: normalized.lastName,
+		email: normalized.email,
+		program: normalized.program,
+	};
+}
+
+function normalizeRoles(value: unknown): Role[] {
+	if (!Array.isArray(value)) {
+		return ["Student"];
+	}
+
+	const roles = value.filter(
+		(role): role is Role => role === "Tutor" || role === "Student",
+	);
+
+	if (roles.length === 0) {
+		return ["Student"];
+	}
+
+	return [...new Set(roles)];
+}
+
+function normalizeStudentDocument(
+	raw: Partial<Student> & { name?: string },
+): Student {
+	const tutorIds = normalizeObjectIdArray(raw.tutorIds);
+	const studentIds = normalizeObjectIdArray(raw.studentIds);
+
+	return {
+		_id: raw._id,
+		roles: normalizeRoles(raw.roles),
+		firstName:
+			typeof raw.firstName === "string"
+				? raw.firstName
+				: typeof raw.name === "string"
+					? raw.name
+					: "",
+		lastName: typeof raw.lastName === "string" ? raw.lastName : "",
+		email: typeof raw.email === "string" ? raw.email : "",
+		passwordHash:
+			typeof raw.passwordHash === "string" ? raw.passwordHash : "",
+		program: typeof raw.program === "string" ? raw.program : "",
+		tutorIds,
+		studentIds,
+	};
+}
+
+function normalizeObjectIdArray(value: unknown): ObjectId[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	const normalized: ObjectId[] = [];
+	for (const item of value) {
+		if (item instanceof ObjectId) {
+			normalized.push(item);
+			continue;
+		}
+
+		if (typeof item === "string" && ObjectId.isValid(item)) {
+			normalized.push(new ObjectId(item));
+		}
+	}
+
+	return uniqueIds(normalized);
+}
+
+async function getProfilesByIds(ids: unknown): Promise<StudentProfile[]> {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+
+	const normalizedIds = normalizeObjectIdArray(ids);
+
+	if (normalizedIds.length === 0) {
+		return [];
+	}
+
+	const found = await studentsCollection
+		.find({ _id: { $in: normalizedIds } })
+		.toArray();
+	const profileById = new Map(
+		found.map((doc) => [doc._id?.toHexString() ?? "", toProfile(doc)]),
+	);
+
+	return normalizedIds
+		.map((id) => profileById.get(id.toHexString()))
+		.filter((item): item is StudentProfile => Boolean(item));
+}
+
+async function toStudentDetails(student: Student): Promise<StudentDetails> {
+	const normalized = normalizeStudentDocument(
+		student as Partial<Student> & { name?: string },
+	);
+
+	const [tutors, students] = await Promise.all([
+		getProfilesByIds(normalized.tutorIds),
+		getProfilesByIds(normalized.studentIds),
+	]);
+
+	return {
+		...normalized,
+		tutors,
+		students,
+	};
+}
 
 /**
  * Initializes the connection to the MongoDB database.
  *
  * - Establishes a connection using environment variables for authentication.
- * - Creates the "pokemon" collection if it does not already exist.
- * - Inserts initial Pokemon data if the collection is empty.
+ * - Uses the "tutors" database (or MONGO_DB override).
+ * - Creates the "students" collection if it does not already exist.
+ * - Inserts initial student data if the collection is empty.
  */
 export async function initDB() {
 	try {
@@ -49,27 +335,42 @@ export async function initDB() {
 			console.log("Connected to MongoDB");
 		}
 
-		const db = client.db(process.env.MONGO_DB);
+		const db = client.db(process.env.MONGO_DB || "tutors");
 
 		// Get the list of existing collections in the database
 		const collections = await db.listCollections().toArray();
 		const collectionNames = collections.map((col) => col.name);
 
-		// Create "pokemon" collection if it does not exist
-		if (!collectionNames.includes("pokemon")) {
-			console.log('Creating "pokemon" collection...');
-			await db.createCollection("pokemon");
+		// Create "students" collection if it does not exist
+		if (!collectionNames.includes("students")) {
+			console.log('Creating "students" collection...');
+			await db.createCollection("students");
 		}
 
-		// Reference to the "pokemon" collection
-		pokemonCollection = db.collection("pokemon");
+		// Reference to the "students" collection
+		studentsCollection = db.collection("students");
+
+		// Ensure email uniqueness when possible. Older datasets may contain null/duplicate values.
+		try {
+			await studentsCollection.createIndex(
+				{ email: 1 },
+				{
+					unique: true,
+					partialFilterExpression: {
+						email: { $exists: true, $type: "string" },
+					},
+				},
+			);
+		} catch (indexErr) {
+			console.warn("Skipping email unique index setup:", indexErr);
+		}
 
 		// Check if the collection is empty and insert initial data if needed
-		const userCount = await pokemonCollection.countDocuments();
+		const userCount = await studentsCollection.countDocuments();
 
 		if (userCount === 0) {
-			console.log("Inserting initial pokemons...");
-			await pokemonCollection.insertMany(database);
+			console.log("Inserting initial students...");
+			await studentsCollection.insertMany(database);
 		}
 	} catch (err) {
 		if (err instanceof MongoError) {
@@ -82,92 +383,149 @@ export async function initDB() {
 }
 
 /**
- * Retrieves all Pokemon records from the database.
- * @returns The collection of Pokemon objects or undefined if not initialized.
+ * Resets the students collection with the default seed data.
+ * @returns Number of inserted seed records.
  */
-export async function getAll(): Promise<Pokemon[]> {
-	if (!pokemonCollection) {
+export async function resetSeedData(): Promise<number> {
+	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
-	return await pokemonCollection.find().toArray();
+
+	await studentsCollection.deleteMany({});
+
+	if (database.length === 0) {
+		return 0;
+	}
+
+	const result = await studentsCollection.insertMany(database);
+	return Object.keys(result.insertedIds).length;
 }
 
 /**
- * Retrieves a single Pokemon by its unique ID.
- * @param id - The ID of the Pokemon to retrieve.
- * @returns The Pokemon object if found, otherwise undefined.
+ * Retrieves all student records from the database.
+ * @returns The collection of Student objects or undefined if not initialized.
  */
-export async function getOne(id: string): Promise<Pokemon | null> {
-	//check first of pokemonCollection exist , throw appropriate error
-
-	if (!pokemonCollection) {
+export async function getAll(): Promise<Student[]> {
+	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
-	return await pokemonCollection?.findOne({ _id: new ObjectId(id) });
+	return await studentsCollection.find().toArray();
+}
+
+export async function getAllDetailed(): Promise<StudentDetails[]> {
+	const all = await getAll();
+	return Promise.all(all.map((student) => toStudentDetails(student)));
 }
 
 /**
- * Adds a new Pokemon to the database.
- * @param pokemon - The Pokemon object to add.
+ * Retrieves a single student by unique ID.
+ * @param id - The ID of the student to retrieve.
+ * @returns The student object if found, otherwise undefined.
  */
-export async function addOne(pokemon: Pokemon): Promise<Pokemon> {
-	if (!pokemonCollection) {
+export async function getOne(id: string): Promise<Student | null> {
+	// Check that the collection is initialized.
+
+	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
-	const result = await pokemonCollection.insertOne(pokemon);
-	return { ...pokemon, _id: result.insertedId };
+	return await studentsCollection?.findOne({ _id: new ObjectId(id) });
+}
+
+export async function getOneDetailed(
+	id: string,
+): Promise<StudentDetails | null> {
+	const student = await getOne(id);
+	if (!student) {
+		return null;
+	}
+
+	return toStudentDetails(student);
 }
 
 /**
- * Updates an existing Pokémon in the database.
+ * Adds a new student to the database.
+ * @param student - The Student object to add.
+ */
+export async function addOne(student: Student): Promise<Student> {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+	const result = await studentsCollection.insertOne(student);
+	const createdStudent = {
+		...student,
+		_id: result.insertedId,
+	};
+
+	await syncStudentRelations(result.insertedId, null, createdStudent);
+	return createdStudent;
+}
+
+/**
+ * Updates an existing student in the database.
  *
- * @param {string} pokemonId - The ID of the Pokemon to update.
- * @param {Partial<Pokemon>} updatedData - An object containing the fields to update.
- * @returns {Promise<Pokemon | undefined>} - The updated Pokémon object if found, otherwise undefined.
+ * @param {string} studentId - The ID of the student to update.
+ * @param {Partial<Student>} updatedData - An object containing the fields to update.
+ * @returns {Promise<Student | undefined>} - The updated student object if found, otherwise undefined.
  *
  * This function:
- * - Searches for a Pokdmon by its ID.
+ * - Searches for a student by ID.
  * - Updates only the specified fields using MongoDB's `$set` operator.
- * - Returns the updated Pokémon document after modification.
+ * - Returns the updated student document after modification.
  * @see https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype
  */
-export async function updateOnePokemon(
-	pokemonId: string,
-	updatedData: Partial<Pokemon>,
-): Promise<Pokemon | null> {
-	if (!pokemonCollection) {
+export async function updateOneStudent(
+	studentId: string,
+	updatedData: Partial<Student>,
+): Promise<Student | null> {
+	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
 
-	//check if pokemon exits
-	const existingPokemon = await getOne(pokemonId);
-	if (!existingPokemon) {
-		return null; // Pokemon not found
+	// Check if the student exists.
+	const existingStudent = await getOne(studentId);
+	if (!existingStudent) {
+		return null; // Student not found
 	}
 
-	const result = await pokemonCollection.findOneAndUpdate(
-		{ _id: new ObjectId(pokemonId) },
+	const result = await studentsCollection.findOneAndUpdate(
+		{ _id: new ObjectId(studentId) },
 		{ $set: updatedData },
 		{ returnDocument: "after" },
 	);
+
+	if (result.value) {
+		await syncStudentRelations(
+			new ObjectId(studentId),
+			existingStudent,
+			result.value,
+		);
+	}
+
 	return result.value;
 }
 
 /**
- * Deletes a new Pokemon to the database.
- *  @param id - The ID of the Pokemon to delete.
+ * Deletes a student from the database.
+ * @param studentId - The ID of the student to delete.
  */
 export async function deleteOne(
-	pokemonId: string,
+	studentId: string,
 ): Promise<DeleteResult | null> {
-	if (!pokemonCollection) {
+	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
 
-	const existingPokemon = await getOne(pokemonId);
-	if (!existingPokemon) {
-		return null; // Pokemon not found
+	const existingStudent = await getOne(studentId);
+	if (!existingStudent) {
+		return null; // Student not found
 	}
 
-	return await pokemonCollection.deleteOne({ _id: new ObjectId(pokemonId) });
+	const currentId = new ObjectId(studentId);
+	const deleteResult = await studentsCollection.deleteOne({ _id: currentId });
+
+	if (deleteResult.deletedCount && deleteResult.deletedCount > 0) {
+		await removeAllRelationsForStudent(currentId);
+	}
+
+	return deleteResult;
 }

@@ -9,7 +9,7 @@ For format details, see https://aka.ms/devcontainer.json
 For config options, see https://github.com/devcontainers/templates/tree/main/src/javascript-node-postgres
 */
 {
-	"name": "E2.5 MongoDB", // The name of your dev container.
+	"name": "JacHacks", // The name of your dev container.
 	"dockerComposeFile": "docker-compose.yml", // The Docker Compose file for your dev container.
 	"service": "node", // The name of the service within the Docker Compose file to use as the primary service for your development environment.
 	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}", // The location of your workspace folder inside the dev container.
@@ -49,6 +49,5 @@ For config options, see https://github.com/devcontainers/templates/tree/main/src
 				"editor.defaultFormatter": "esbenp.prettier-vscode" // Set Prettier as the default formatter in VS Code.
 			}
 		}
-		
 	}
 }

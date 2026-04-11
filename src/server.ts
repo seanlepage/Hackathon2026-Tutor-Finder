@@ -1,5 +1,5 @@
 import express from "express";
-import pokemonRouter from "./router";
+import studentRouter from "./router";
 import { initDB } from "./model";
 
 const app = express();
@@ -13,13 +13,13 @@ app.use(express.json());
  * Responds with a welcome message when the root URL is accessed.
  */
 app.get("/", (req, res) => {
-	res.status(200).json({ message: "Hello from the Pokemon Server!" });
+	res.status(200).json({ message: "Hello from the Students Server!" });
 });
 
 /**
  * Indicate the router for the endpoint.
  */
-app.use("/pokemon", pokemonRouter);
+app.use("/students", studentRouter);
 
 /**
  * handles undefined endpoint.
@@ -30,9 +30,9 @@ app.use((req, res) => {
 
 /**
  * if there were multiple endpoints in the application.
- * you'd for example, if there was /pokemonMovies
+ * you'd for example, if there was /classes
  * there would be a router to handle the endpoint and in the server.ts
- * app.use("/pokemonMovies",pokemonMoviesRouter)
+ * app.use("/classes", classesRouter)
  */
 
 /**

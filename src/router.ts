@@ -1,22 +1,25 @@
 import { Router } from "express";
 import {
-	createPokemon,
-	deletePokemon,
-	getAllPokemon,
-	getOnePokemon,
-	updatePokemon,
+	createStudent,
+	deleteStudent,
+	getAllStudents,
+	getOneStudent,
+	seedStudents,
+	updateStudent,
 } from "./controller";
 
-const pokemonRouter: Router = Router();
+const studentRouter: Router = Router();
 
-pokemonRouter.get("/", getAllPokemon); // Get all Pokemon
+studentRouter.get("/", getAllStudents); // Get all students
 
-pokemonRouter.get("/:id", getOnePokemon);
+studentRouter.get("/:id", getOneStudent);
 
-pokemonRouter.post("/", createPokemon);
+studentRouter.post("/", createStudent);
 
-pokemonRouter.put("/:id", updatePokemon);
+studentRouter.post("/seed", seedStudents);
 
-pokemonRouter.delete("/:id", deletePokemon);
+studentRouter.put("/:id", updateStudent);
 
-export default pokemonRouter;
+studentRouter.delete("/:id", deleteStudent);
+
+export default studentRouter;

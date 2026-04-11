@@ -4,9 +4,135 @@
  * - getOne, getAll, and addOne are functions from the model that interact with the database.
  */
 import { Request, Response } from "express";
-import { getAll, getOne, addOne, updateOnePokemon, deleteOne } from "./model";
+import {
+	getAllDetailed,
+	getOneDetailed,
+	addOne,
+	updateOneStudent,
+	deleteOne,
+	resetSeedData,
+} from "./model";
 import { ObjectId } from "mongodb";
-import { get } from "http";
+
+const ALLOWED_ROLES = new Set(["Tutor", "Student"]);
+
+function isNonEmptyString(value: unknown): value is string {
+	return typeof value === "string" && value.trim().length > 0;
+}
+
+function parseObjectIdArray(value: unknown): ObjectId[] | null {
+	if (!Array.isArray(value)) {
+		return null;
+	}
+
+	const parsedIds: ObjectId[] = [];
+	for (const item of value) {
+		if (typeof item !== "string" || !ObjectId.isValid(item)) {
+			return null;
+		}
+		parsedIds.push(new ObjectId(item));
+	}
+
+	return parsedIds;
+}
+
+function validateRoles(value: unknown): value is ("Tutor" | "Student")[] {
+	if (!Array.isArray(value) || value.length === 0) {
+		return false;
+	}
+
+	return value.every(
+		(role) => typeof role === "string" && ALLOWED_ROLES.has(role),
+	);
+}
+
+function validateStudentBody(
+	body: Record<string, unknown>,
+	isPartial: boolean,
+): { isValid: boolean; message?: string } {
+	if (!isPartial) {
+		const requiredFields = [
+			"roles",
+			"firstName",
+			"lastName",
+			"email",
+			"passwordHash",
+			"program",
+		];
+
+		for (const field of requiredFields) {
+			if (!(field in body)) {
+				return {
+					isValid: false,
+					message: `Missing required field: ${field}`,
+				};
+			}
+		}
+	}
+
+	if ("password" in body) {
+		return {
+			isValid: false,
+			message: "Use passwordHash only. Raw password is not allowed.",
+		};
+	}
+
+	if ("roles" in body && !validateRoles(body.roles)) {
+		return {
+			isValid: false,
+			message:
+				"roles must be a non-empty array containing Tutor and/or Student",
+		};
+	}
+
+	if ("firstName" in body && !isNonEmptyString(body.firstName)) {
+		return {
+			isValid: false,
+			message: "firstName must be a non-empty string",
+		};
+	}
+
+	if ("lastName" in body && !isNonEmptyString(body.lastName)) {
+		return {
+			isValid: false,
+			message: "lastName must be a non-empty string",
+		};
+	}
+
+	if ("email" in body && !isNonEmptyString(body.email)) {
+		return { isValid: false, message: "email must be a non-empty string" };
+	}
+
+	if ("passwordHash" in body && !isNonEmptyString(body.passwordHash)) {
+		return {
+			isValid: false,
+			message: "passwordHash must be a non-empty string",
+		};
+	}
+
+	if ("program" in body && !isNonEmptyString(body.program)) {
+		return {
+			isValid: false,
+			message: "program must be a non-empty string",
+		};
+	}
+
+	if ("tutorIds" in body && parseObjectIdArray(body.tutorIds) === null) {
+		return {
+			isValid: false,
+			message: "tutorIds must be an array of valid ObjectId strings",
+		};
+	}
+
+	if ("studentIds" in body && parseObjectIdArray(body.studentIds) === null) {
+		return {
+			isValid: false,
+			message: "studentIds must be an array of valid ObjectId strings",
+		};
+	}
+
+	return { isValid: true };
+}
 
 /**
  * TODO: Copy the route handling logic from the previous exercise
@@ -15,16 +141,16 @@ import { get } from "http";
  */
 
 /**
- * Handles GET requests to /pokemon.
- * Retrieves all Pokemon from the database and sends them as a response.
+ * Handles GET requests to /students.
+ * Retrieves all students from the database and sends them as a response.
  */
-export const getAllPokemon = async (req: Request, res: Response) => {
+export const getAllStudents = async (req: Request, res: Response) => {
 	try {
-		const pokemon = await getAll(); // Get collection
+		const students = await getAllDetailed();
 
 		res.status(200).json({
 			success: true,
-			pokemon,
+			students,
 		});
 	} catch (error) {
 		res.status(500).json({
@@ -35,36 +161,37 @@ export const getAllPokemon = async (req: Request, res: Response) => {
 };
 
 /**
- * Handles GET requests to /pokemon/:id
- * Fetches a single Pokemon by its ID.
+ * Handles GET requests to /students/:id
+ * Fetches a single student by ID.
  */
-export const getOnePokemon = async (req: Request, res: Response) => {
-	console.log(`Getting one Pokemon by ID `);
-	const pokemonId = req.params.id; // Extract ID from request parameters
+export const getOneStudent = async (req: Request, res: Response) => {
+	console.log(`Getting one student by ID `);
+	const studentId = req.params.id; // Extract ID from request parameters
+	if (!ObjectId.isValid(studentId)) {
+		res.status(400).json({
+			success: false,
+			message: "Invalid student ID format",
+		});
+		return;
+	}
+
 	try {
-		const foundPokemon = await getOne(pokemonId); // Get collection
-		if (!ObjectId.isValid(pokemonId)) {
-			res.status(400).json({
-				success: false,
-				message: "Invalid Pokemon ID format",
-			});
-			return;
-		}
+		const foundStudent = await getOneDetailed(studentId);
 
 		/** TODO Return appropriate server responses */
-		if (foundPokemon) {
+		if (foundStudent) {
 			res.status(200).json({
 				success: true,
-				pokemon: foundPokemon,
+				student: foundStudent,
 			});
 		} else {
 			res.status(404).json({
 				success: false,
-				message: "Pokemon not found",
+				message: "Student not found",
 			});
 		}
 	} catch (error) {
-		console.error("Error fetching Pokemon:", error);
+		console.error("Error fetching student:", error);
 		res.status(500).json({
 			success: false,
 			message: "Internal server error",
@@ -73,28 +200,42 @@ export const getOnePokemon = async (req: Request, res: Response) => {
 };
 
 /**
- * POST /pokemon - Adds a new Pokemon to the database.
+ * POST /students - Adds a new student to the database.
  */
-export const createPokemon = async (req: Request, res: Response) => {
-	console.log(`Adding a new Pokemon `);
+export const createStudent = async (req: Request, res: Response) => {
+	console.log(`Adding a new student `);
 	try {
-		const newPokemon = req.body;
+		const newStudent = req.body as Record<string, unknown>;
+		const validation = validateStudentBody(newStudent, false);
 
-		if (!newPokemon || !newPokemon.name || !newPokemon.type) {
+		if (!validation.isValid) {
 			res.status(400).json({
 				success: false,
-				message: "Invalid Pokemon data",
+				message: validation.message,
 			});
 			return;
 		}
-		/** TODO Return appropriate server responses */
-		const result = await addOne(newPokemon);
+
+		const tutorIds = parseObjectIdArray(newStudent.tutorIds) ?? [];
+		const studentIds = parseObjectIdArray(newStudent.studentIds) ?? [];
+
+		const result = await addOne({
+			roles: [...new Set(newStudent.roles as ("Tutor" | "Student")[])],
+			firstName: (newStudent.firstName as string).trim(),
+			lastName: (newStudent.lastName as string).trim(),
+			email: (newStudent.email as string).trim().toLowerCase(),
+			passwordHash: (newStudent.passwordHash as string).trim(),
+			program: (newStudent.program as string).trim(),
+			tutorIds,
+			studentIds,
+		});
+
 		res.status(201).json({
 			success: true,
-			pokemon: result,
+			student: result,
 		});
 	} catch (error) {
-		console.error("Error adding Pokemon:", error);
+		console.error("Error adding student:", error);
 		res.status(500).json({
 			success: false,
 			message: "Internal server error",
@@ -103,65 +244,129 @@ export const createPokemon = async (req: Request, res: Response) => {
 };
 
 /**
- * PUT /pokemon/:id - Updates an existing Pokemon by its ID.
+ * PUT /students/:id - Updates an existing student by ID.
  */
-export const updatePokemon = async (req: Request, res: Response) => {
-	const pokemonId = req.params.id; // Extract ID from request parameters
-	const updatedData = req.body;
+export const updateStudent = async (req: Request, res: Response) => {
+	const studentId = req.params.id; // Extract ID from request parameters
+	const updatedData = req.body as Record<string, unknown>;
 	try {
-		/** Complete this section */
-		if (!ObjectId.isValid(pokemonId)) {
+		if (!ObjectId.isValid(studentId)) {
 			return res.status(400).json({
 				success: false,
-				message: "Invalid Pokemon ID format",
+				message: "Invalid student ID format",
 			});
 		}
 
-		const updatedPokemon = await updateOnePokemon(pokemonId, updatedData);
-		if (!updatedPokemon) {
+		const validation = validateStudentBody(updatedData, true);
+		if (!validation.isValid) {
+			return res.status(400).json({
+				success: false,
+				message: validation.message,
+			});
+		}
+
+		const payload: Record<string, unknown> = { ...updatedData };
+
+		if ("roles" in updatedData) {
+			payload.roles = [
+				...new Set(updatedData.roles as ("Tutor" | "Student")[]),
+			];
+		}
+
+		if ("email" in updatedData) {
+			payload.email = (updatedData.email as string).trim().toLowerCase();
+		}
+
+		if ("firstName" in updatedData) {
+			payload.firstName = (updatedData.firstName as string).trim();
+		}
+
+		if ("lastName" in updatedData) {
+			payload.lastName = (updatedData.lastName as string).trim();
+		}
+
+		if ("program" in updatedData) {
+			payload.program = (updatedData.program as string).trim();
+		}
+
+		if ("passwordHash" in updatedData) {
+			payload.passwordHash = (updatedData.passwordHash as string).trim();
+		}
+
+		if ("tutorIds" in updatedData) {
+			payload.tutorIds = parseObjectIdArray(updatedData.tutorIds) ?? [];
+		}
+
+		if ("studentIds" in updatedData) {
+			payload.studentIds =
+				parseObjectIdArray(updatedData.studentIds) ?? [];
+		}
+
+		const updatedStudent = await updateOneStudent(studentId, payload);
+		if (!updatedStudent) {
 			return res.status(404).json({
 				success: false,
-				message: "Pokemon not found",
+				message: "Student not found",
 			});
 		} else {
 			return res.status(200).json({
 				success: true,
-				pokemon: updatedPokemon,
+				student: updatedStudent,
 			});
 		}
 	} catch (error) {
-		console.error("Error updating Pokemon:", error);
+		console.error("Error updating student:", error);
 		res.status(500).json({ message: "Internal server error" });
 	}
 };
 
 /**
- * DELETE /pokemon/:id - Deletes a Pokemon from the database by its ID.
+ * DELETE /students/:id - Deletes a student from the database by ID.
  */
-export const deletePokemon = async (req: Request, res: Response) => {
-	const pokemonId = req.params.id; // Extract ID from request parameters
+export const deleteStudent = async (req: Request, res: Response) => {
+	const studentId = req.params.id; // Extract ID from request parameters
 	try {
 		/** Complete this section */
-		if (!ObjectId.isValid(pokemonId)) {
+		if (!ObjectId.isValid(studentId)) {
 			return res.status(400).json({
 				success: false,
-				message: "Invalid Pokemon ID format",
+				message: "Invalid student ID format",
 			});
 		}
-		const deleteResult = await deleteOne(pokemonId);
+		const deleteResult = await deleteOne(studentId);
 		if (deleteResult?.deletedCount === 0) {
 			return res.status(404).json({
 				success: false,
-				message: "Pokemon not found",
+				message: "Student not found",
 			});
 		} else {
 			return res.status(200).json({
 				success: true,
-				message: "Pokemon deleted successfully",
+				message: "Student deleted successfully",
 			});
 		}
 	} catch (error) {
-		console.error("Error deleting Pokemon:", error);
+		console.error("Error deleting student:", error);
+		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+/**
+ * POST /students/seed - Resets and reseeds the students collection.
+ */
+export const seedStudents = async (req: Request, res: Response) => {
+	try {
+		const insertedCount = await resetSeedData();
+		return res.status(200).json({
+			success: true,
+			message: "Students collection reseeded successfully",
+			insertedCount,
+		});
+	} catch (error) {
+		console.error("Error reseeding students:", error);
 		return res.status(500).json({
 			success: false,
 			message: "Internal server error",
