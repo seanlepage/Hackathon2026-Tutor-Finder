@@ -418,6 +418,21 @@ export async function getAllDetailed(): Promise<StudentDetails[]> {
 }
 
 /**
+ * Retrieves all users with the "Tutor" role.
+ */
+export async function getAllTutors(): Promise<Student[]> {
+    if (!studentsCollection) {
+        throw new Error("Database not initialized. Call initDB() first.");
+    }
+    return await studentsCollection.find({ roles: "Tutor" }).toArray();
+}
+
+export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
+    const tutors = await getAllTutors();
+    return Promise.all(tutors.map((tutor) => toStudentDetails(tutor)));
+}
+
+/**
  * Retrieves a single student by unique ID.
  * @param id - The ID of the student to retrieve.
  * @returns The student object if found, otherwise undefined.
