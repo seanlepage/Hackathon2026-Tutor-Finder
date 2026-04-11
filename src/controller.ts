@@ -59,6 +59,10 @@ function validateStudentBody(
 			"email",
 			"passwordHash",
 			"program",
+			"subjects",
+			"inPerson",
+			"online",
+			"hourlyRate",
 		];
 
 		for (const field of requiredFields) {
@@ -129,6 +133,45 @@ function validateStudentBody(
 		return {
 			isValid: false,
 			message: "studentIds must be an array of valid ObjectId strings",
+		};
+	}
+
+	if (
+		"subjects" in body &&
+		(!Array.isArray(body.subjects) ||
+			!body.subjects.every(
+				(subject) => typeof subject === "string" && subject.trim().length > 0,
+			))
+	) {
+		return {
+			isValid: false,
+			message: "subjects must be an array of non-empty strings",
+		};
+	}
+
+	if ("inPerson" in body && typeof body.inPerson !== "boolean") {
+		return {
+			isValid: false,
+			message: "inPerson must be a boolean",
+		};
+	}
+
+	if ("online" in body && typeof body.online !== "boolean") {
+		return {
+			isValid: false,
+			message: "online must be a boolean",
+		};
+	}
+
+	if (
+		"hourlyRate" in body &&
+		(typeof body.hourlyRate !== "number" ||
+			Number.isNaN(body.hourlyRate) ||
+			body.hourlyRate < 0)
+	) {
+		return {
+			isValid: false,
+			message: "hourlyRate must be a non-negative number",
 		};
 	}
 
@@ -229,6 +272,12 @@ export const createStudent = async (req: Request, res: Response) => {
 			program: (newStudent.program as string).trim(),
 			tutorIds,
 			studentIds,
+			subjects: (newStudent.subjects as string[]).map((subject) =>
+				subject.trim(),
+			),
+			inPerson: newStudent.inPerson as boolean,
+			online: newStudent.online as boolean,
+			hourlyRate: newStudent.hourlyRate as number,
 		});
 
 		res.status(201).json({
@@ -301,6 +350,24 @@ export const updateStudent = async (req: Request, res: Response) => {
 		if ("studentIds" in updatedData) {
 			payload.studentIds =
 				parseObjectIdArray(updatedData.studentIds) ?? [];
+		}
+
+		if ("subjects" in updatedData) {
+			payload.subjects = (updatedData.subjects as string[]).map((subject) =>
+				subject.trim(),
+			);
+		}
+
+		if ("inPerson" in updatedData) {
+			payload.inPerson = updatedData.inPerson as boolean;
+		}
+
+		if ("online" in updatedData) {
+			payload.online = updatedData.online as boolean;
+		}
+
+		if ("hourlyRate" in updatedData) {
+			payload.hourlyRate = updatedData.hourlyRate as number;
 		}
 
 		const updatedStudent = await updateOneStudent(studentId, payload);

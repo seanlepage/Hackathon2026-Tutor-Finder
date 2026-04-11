@@ -32,6 +32,10 @@ export interface Student {
 	program: string;
 	tutorIds: ObjectId[];
 	studentIds: ObjectId[];
+	subjects: string[];
+	inPerson: boolean;
+	online: boolean;
+	hourlyRate: number;
 }
 
 export interface StudentProfile {
@@ -41,6 +45,10 @@ export interface StudentProfile {
 	lastName: string;
 	email: string;
 	program: string;
+	subjects: string[];
+	inPerson: boolean;
+	online: boolean;
+	hourlyRate: number;
 }
 
 export interface StudentDetails extends Student {
@@ -67,6 +75,10 @@ export const database: Student[] = [
 		program: "Computer Science",
 		tutorIds: [liamId, noaId],
 		studentIds: [],
+		subjects: ["Programming Fundamentals"],
+		inPerson: false,
+		online: true,
+		hourlyRate: 0,
 	},
 	{
 		_id: liamId,
@@ -78,6 +90,10 @@ export const database: Student[] = [
 		program: "Software Engineering",
 		tutorIds: [],
 		studentIds: [mayaId, emmaId],
+		subjects: ["Algorithms", "Data Structures"],
+		inPerson: true,
+		online: true,
+		hourlyRate: 45,
 	},
 	{
 		_id: noaId,
@@ -89,6 +105,10 @@ export const database: Student[] = [
 		program: "Data Science",
 		tutorIds: [liamId],
 		studentIds: [mayaId],
+		subjects: ["Statistics", "Python"],
+		inPerson: true,
+		online: true,
+		hourlyRate: 40,
 	},
 	{
 		_id: emmaId,
@@ -100,6 +120,10 @@ export const database: Student[] = [
 		program: "Information Systems",
 		tutorIds: [liamId],
 		studentIds: [],
+		subjects: ["Database Basics"],
+		inPerson: false,
+		online: true,
+		hourlyRate: 0,
 	},
 ];
 
@@ -212,6 +236,10 @@ function toProfile(student: Student): StudentProfile {
 		lastName: normalized.lastName,
 		email: normalized.email,
 		program: normalized.program,
+		subjects: normalized.subjects,
+		inPerson: normalized.inPerson,
+		online: normalized.online,
+		hourlyRate: normalized.hourlyRate,
 	};
 }
 
@@ -253,7 +281,34 @@ function normalizeStudentDocument(
 		program: typeof raw.program === "string" ? raw.program : "",
 		tutorIds,
 		studentIds,
+		subjects: normalizeSubjects(raw.subjects),
+		inPerson: normalizeBoolean(raw.inPerson),
+		online: normalizeBoolean(raw.online),
+		hourlyRate: normalizeHourlyRate(raw.hourlyRate),
 	};
+}
+
+function normalizeSubjects(value: unknown): string[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	return value
+		.filter((v): v is string => typeof v === "string")
+		.map((subject) => subject.trim())
+		.filter((subject) => subject.length > 0);
+}
+
+function normalizeBoolean(value: unknown): boolean {
+	return typeof value === "boolean" ? value : false;
+}
+
+function normalizeHourlyRate(value: unknown): number {
+	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
+		return 0;
+	}
+
+	return value;
 }
 
 function normalizeObjectIdArray(value: unknown): ObjectId[] {
@@ -417,19 +472,9 @@ export async function getAllDetailed(): Promise<StudentDetails[]> {
 	return Promise.all(all.map((student) => toStudentDetails(student)));
 }
 
-/**
- * Retrieves all users with the "Tutor" role.
- */
-export async function getAllTutors(): Promise<Student[]> {
-    if (!studentsCollection) {
-        throw new Error("Database not initialized. Call initDB() first.");
-    }
-    return await studentsCollection.find({ roles: "Tutor" }).toArray();
-}
-
 export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
-    const tutors = await getAllTutors();
-    return Promise.all(tutors.map((tutor) => toStudentDetails(tutor)));
+	const all = await getAllDetailed();
+	return all.filter((student) => student.roles.includes("Tutor"));
 }
 
 /**
