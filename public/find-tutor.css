@@ -237,6 +237,89 @@ body {
 	margin-bottom: 8px;
 }
 
+/* ─── Rating row ─────────────────────────────────────────────────────────── */
+
+.meta-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 8px;
+}
+
+.meta-row .meta {
+	margin-bottom: 0;
+}
+
+.rating {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--brand-strong);
+}
+
+.rating-stars {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.rating-star {
+	border: 0;
+	background: transparent;
+	color: #c9d3db;
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+	padding: 0;
+	transition:
+		color 0.15s ease,
+		transform 0.15s ease;
+}
+
+.rating-star:hover {
+	color: #f0b429;
+	transform: translateY(-1px);
+}
+
+.rating-star.active {
+	color: #f0b429;
+}
+
+.star {
+	color: #f0b429;
+	line-height: 1;
+}
+
+.rating-value {
+	min-width: 30px;
+	text-align: right;
+}
+
+/* ─── Hire button ────────────────────────────────────────────────────────── */
+
+.hire-btn {
+	display: inline-block;
+	margin-top: 12px;
+	padding: 9px 14px;
+	border: 0;
+	border-radius: 999px;
+	background: linear-gradient(135deg, var(--brand), #6f9fbe);
+	color: #f4fcfb;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: filter 0.2s ease;
+}
+
+.hire-btn:hover {
+	filter: brightness(0.95);
+}
+
+/* ─── Empty state ────────────────────────────────────────────────────────── */
+
 .tag {
 	display: inline-block;
 	margin-top: 6px;

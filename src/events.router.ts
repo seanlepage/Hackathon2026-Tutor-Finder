@@ -13,8 +13,8 @@ const eventsRouter: Router = Router();
 
 // GET  /events                 → all events (?available=true, ?tutorId=, ?studentId=)
 // GET  /events/:id             → single event
-// POST /events                 → tutor creates availability slot
-// POST /events/:id/claim       → student claims a slot
+// POST /events                 → create slot (tutor) OR book directly (student, pass studentId)
+// POST /events/:id/claim       → student claims an existing available slot
 // POST /events/:id/cancel      → tutor cancels a slot
 // PUT  /events/:id             → tutor edits an available slot
 // DELETE /events/:id           → delete event
@@ -22,7 +22,7 @@ const eventsRouter: Router = Router();
 eventsRouter.get("/", getEvents);
 eventsRouter.get("/:id", getEvent);
 eventsRouter.post("/", createEventHandler);
-eventsRouter.post("/:id/claim", claimEventHandler); // ← before /:id catch-all
+eventsRouter.post("/:id/claim", claimEventHandler);
 eventsRouter.post("/:id/cancel", cancelEventHandler);
 eventsRouter.put("/:id", updateEventHandler);
 eventsRouter.delete("/:id", deleteEventHandler);

@@ -7,6 +7,7 @@ import {
 	getEventsByStudent,
 	getEventById,
 	createEvent,
+	bookEvent,
 	claimEvent,
 	cancelEvent,
 	updateEvent,
@@ -20,8 +21,7 @@ const VALID_LOCATIONS = new Set<EventLocation>(["online", "inperson"]);
 
 function isValidISODate(value: unknown): value is string {
 	if (typeof value !== "string") return false;
-	const d = new Date(value);
-	return !isNaN(d.getTime());
+	return !isNaN(new Date(value).getTime());
 }
 
 function validateEventBody(
@@ -51,6 +51,17 @@ function validateEventBody(
 	}
 
 	if (
+		"studentId" in body &&
+		body.studentId !== null &&
+		!ObjectId.isValid(body.studentId as string)
+	) {
+		return {
+			isValid: false,
+			message: "studentId must be a valid ObjectId",
+		};
+	}
+
+	if (
 		"subject" in body &&
 		(typeof body.subject !== "string" || body.subject.trim().length === 0)
 	) {
@@ -75,9 +86,10 @@ function validateEventBody(
 	}
 
 	if ("startTime" in body && "endTime" in body) {
-		const start = new Date(body.startTime as string);
-		const end = new Date(body.endTime as string);
-		if (end <= start) {
+		if (
+			new Date(body.endTime as string) <=
+			new Date(body.startTime as string)
+		) {
 			return {
 				isValid: false,
 				message: "endTime must be after startTime",
@@ -106,10 +118,9 @@ function validateEventBody(
 
 /**
  * GET /events
- * - No query params → all events
- * - ?available=true → only available slots (for students browsing)
- * - ?tutorId=...    → all slots for a tutor
- * - ?studentId=...  → all claimed slots for a student
+ * ?available=true → available slots only
+ * ?tutorId=...    → slots for a specific tutor
+ * ?studentId=...  → slots booked by a specific student
  */
 export const getEvents = async (req: Request, res: Response) => {
 	try {
@@ -152,7 +163,6 @@ export const getEvents = async (req: Request, res: Response) => {
 
 /**
  * GET /events/:id
- * Returns a single event by ID.
  */
 export const getEvent = async (req: Request, res: Response) => {
 	const { id } = req.params;
@@ -181,8 +191,14 @@ export const getEvent = async (req: Request, res: Response) => {
 
 /**
  * POST /events
- * Tutor creates a new availability slot.
- * studentId and status are set automatically — do not pass them in the body.
+ *
+ * Two modes depending on whether studentId is in the body:
+ *
+ * 1. Tutor creates an availability slot — no studentId in body.
+ *    → status: "available", studentId: null
+ *
+ * 2. Student books directly with a tutor — studentId present in body.
+ *    → status: "unavailable", studentId set immediately
  */
 export const createEventHandler = async (req: Request, res: Response) => {
 	const body = req.body as Record<string, unknown>;
@@ -195,14 +211,35 @@ export const createEventHandler = async (req: Request, res: Response) => {
 	}
 
 	try {
-		const event = await createEvent({
-			tutorId: new ObjectId(body.tutorId as string),
-			subject: (body.subject as string).trim(),
-			startTime: body.startTime as string,
-			endTime: body.endTime as string,
-			location: body.location as EventLocation,
-			notes: typeof body.notes === "string" ? body.notes.trim() : "",
-		});
+		const isStudentBooking =
+			"studentId" in body &&
+			body.studentId !== null &&
+			body.studentId !== undefined;
+
+		let event;
+
+		if (isStudentBooking) {
+			// Student-initiated direct booking
+			event = await bookEvent({
+				tutorId: new ObjectId(body.tutorId as string),
+				studentId: new ObjectId(body.studentId as string),
+				subject: (body.subject as string).trim(),
+				startTime: body.startTime as string,
+				endTime: body.endTime as string,
+				location: body.location as EventLocation,
+				notes: typeof body.notes === "string" ? body.notes.trim() : "",
+			});
+		} else {
+			// Tutor-created availability slot
+			event = await createEvent({
+				tutorId: new ObjectId(body.tutorId as string),
+				subject: (body.subject as string).trim(),
+				startTime: body.startTime as string,
+				endTime: body.endTime as string,
+				location: body.location as EventLocation,
+				notes: typeof body.notes === "string" ? body.notes.trim() : "",
+			});
+		}
 
 		return res.status(201).json({ success: true, event });
 	} catch (error) {
@@ -215,8 +252,7 @@ export const createEventHandler = async (req: Request, res: Response) => {
 
 /**
  * POST /events/:id/claim
- * Student claims an available slot.
- * Body: { studentId: string }
+ * Student claims an existing available slot.
  */
 export const claimEventHandler = async (req: Request, res: Response) => {
 	const { id } = req.params;
@@ -240,10 +276,12 @@ export const claimEventHandler = async (req: Request, res: Response) => {
 	try {
 		const event = await claimEvent(id, studentId);
 		if (!event) {
-			return res.status(409).json({
-				success: false,
-				message: "Slot is no longer available",
-			});
+			return res
+				.status(409)
+				.json({
+					success: false,
+					message: "Slot is no longer available",
+				});
 		}
 		return res.status(200).json({ success: true, event });
 	} catch (error) {
@@ -256,7 +294,6 @@ export const claimEventHandler = async (req: Request, res: Response) => {
 
 /**
  * POST /events/:id/cancel
- * Tutor cancels a slot. Clears studentId if one was set.
  */
 export const cancelEventHandler = async (req: Request, res: Response) => {
 	const { id } = req.params;
@@ -285,8 +322,6 @@ export const cancelEventHandler = async (req: Request, res: Response) => {
 
 /**
  * PUT /events/:id
- * Tutor updates an available slot's fields.
- * Only works if the slot is still available (not yet claimed).
  */
 export const updateEventHandler = async (req: Request, res: Response) => {
 	const { id } = req.params;
@@ -308,10 +343,12 @@ export const updateEventHandler = async (req: Request, res: Response) => {
 	try {
 		const updated = await updateEvent(id, body);
 		if (!updated) {
-			return res.status(404).json({
-				success: false,
-				message: "Event not found or already claimed",
-			});
+			return res
+				.status(404)
+				.json({
+					success: false,
+					message: "Event not found or already claimed",
+				});
 		}
 		return res.status(200).json({ success: true, event: updated });
 	} catch (error) {
@@ -324,7 +361,6 @@ export const updateEventHandler = async (req: Request, res: Response) => {
 
 /**
  * DELETE /events/:id
- * Deletes an event by ID.
  */
 export const deleteEventHandler = async (req: Request, res: Response) => {
 	const { id } = req.params;
