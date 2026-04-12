@@ -15,6 +15,16 @@ function toTitle(value) {
 		: value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function normalizeSubjects(subjects) {
+	if (!Array.isArray(subjects)) {
+		return [];
+	}
+
+	return subjects
+		.map((subject) => String(subject).trim().toLowerCase())
+		.filter((subject) => subject.length > 0);
+}
+
 function renderTutors() {
 	const searchValue = nameSearch.value.trim().toLowerCase();
 	const subjectValue = subjectFilter.value;
@@ -26,7 +36,7 @@ function renderTutors() {
 	let filtered = tutors.filter((tutor) => {
 		const matchesName = tutor.name.toLowerCase().includes(searchValue);
 		const matchesSubject =
-			subjectValue === "all" || tutor.subject === subjectValue;
+			subjectValue === "all" || tutor.subjects.includes(subjectValue);
 		const matchesType =
 			typeValue === "all" ||
 			(typeValue === "online" && tutor.online) ||
@@ -49,6 +59,9 @@ function renderTutors() {
 
 	tutorGrid.innerHTML = filtered
 		.map((tutor) => {
+			const subjectTags = tutor.subjects.map(
+				(subject) => `<span class="tag">${toTitle(subject)}</span>`,
+			);
 			const availabilityTags = [];
 			if (tutor.inPerson) availabilityTags.push("In-Person");
 			if (tutor.online) availabilityTags.push("Online");
@@ -57,7 +70,7 @@ function renderTutors() {
         <article class="card">
             <h3>${tutor.name}</h3>
             <p class="meta">$${tutor.cost}/hr</p>
-            <span class="tag">${toTitle(tutor.subject)}</span>
+            ${subjectTags.join("")}
             ${availabilityTags
 				.map((tag) => `<span class="tag">${tag}</span>`)
 				.join("")}
@@ -75,7 +88,7 @@ async function loadTutors() {
 		if (data.success) {
 			tutors = data.tutors.map((t) => ({
 				name: `${t.firstName} ${t.lastName}`,
-				subject: t.subjects[0] ?? "",
+				subjects: normalizeSubjects(t.subjects),
 				inPerson: Boolean(t.inPerson),
 				online: Boolean(t.online),
 				cost: t.hourlyRate,
