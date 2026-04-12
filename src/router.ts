@@ -13,6 +13,8 @@ const studentRouter: Router = Router();
 
 studentRouter.get("/", getAllStudents); // Get all students
 
+studentRouter.get("/tutors", getAllTutors);
+
 studentRouter.get("/:id", getOneStudent);
 
 studentRouter.post("/", createStudent);

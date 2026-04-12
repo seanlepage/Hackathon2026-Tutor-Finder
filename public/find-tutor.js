@@ -1,6 +1,4 @@
-import { getAllTutors } from "../src/controller";
-
-const tutors = getAllTutors();
+let tutors = [];
 
 const nameSearch = document.getElementById("nameSearch");
 const subjectFilter = document.getElementById("subjectFilter");
@@ -29,7 +27,10 @@ function renderTutors() {
 		const matchesName = tutor.name.toLowerCase().includes(searchValue);
 		const matchesSubject =
 			subjectValue === "all" || tutor.subject === subjectValue;
-		const matchesType = typeValue === "all" || tutor.type === typeValue;
+		const matchesType =
+			typeValue === "all" ||
+			(typeValue === "online" && tutor.online) ||
+			(typeValue === "inperson" && tutor.inPerson);
 		const matchesCost = tutor.cost <= maxCost;
 		return matchesName && matchesSubject && matchesType && matchesCost;
 	});
@@ -48,22 +49,42 @@ function renderTutors() {
 
 	tutorGrid.innerHTML = filtered
 		.map((tutor) => {
+			const availabilityTags = [];
+			if (tutor.inPerson) availabilityTags.push("In-Person");
+			if (tutor.online) availabilityTags.push("Online");
+
 			return `
-				<article class="card">
-					<h3>${tutor.name}</h3>
-					<p class="meta">$${tutor.cost}/hr</p>
-					<span class="tag">${toTitle(tutor.subject)}</span>
-					<span class="tag">${toTitle(tutor.type)}</span>
-				</article>
-			`;
+        <article class="card">
+            <h3>${tutor.name}</h3>
+            <p class="meta">$${tutor.cost}/hr</p>
+            <span class="tag">${toTitle(tutor.subject)}</span>
+            ${availabilityTags
+				.map((tag) => `<span class="tag">${tag}</span>`)
+				.join("")}
+        </article>
+    `;
 		})
 		.join("");
 }
 
 async function loadTutors() {
-	const res = await fetch("/students/tutors");
-	const data = await res.json();
-	tutors = data.tutors;
+	try {
+		const res = await fetch("/students/tutors");
+		const data = await res.json();
+
+		if (data.success) {
+			tutors = data.tutors.map((t) => ({
+				name: `${t.firstName} ${t.lastName}`,
+				subject: t.subjects[0] ?? "",
+				inPerson: Boolean(t.inPerson),
+				online: Boolean(t.online),
+				cost: t.hourlyRate,
+			}));
+		}
+	} catch (err) {
+		console.error("Failed to load tutors:", err);
+	}
+
 	renderTutors();
 }
 
@@ -80,4 +101,3 @@ filterToggle.addEventListener("click", () => {
 );
 
 loadTutors();
-renderTutors();

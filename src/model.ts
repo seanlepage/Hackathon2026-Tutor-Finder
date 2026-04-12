@@ -64,68 +64,62 @@ const liamId = new ObjectId();
 const noaId = new ObjectId();
 const emmaId = new ObjectId();
 
-export const database: Student[] = [
-	{
-		_id: mayaId,
-		roles: ["Student"],
-		firstName: "Maya",
-		lastName: "Patel",
-		email: "maya.patel@example.edu",
-		passwordHash: "hash_maya",
-		program: "Computer Science",
-		tutorIds: [liamId, noaId],
-		studentIds: [],
-		subjects: ["Programming Fundamentals"],
-		inPerson: false,
-		online: true,
-		hourlyRate: 0,
-	},
-	{
-		_id: liamId,
-		roles: ["Tutor"],
-		firstName: "Liam",
-		lastName: "Chen",
-		email: "liam.chen@example.edu",
-		passwordHash: "hash_liam",
-		program: "Software Engineering",
-		tutorIds: [],
-		studentIds: [mayaId, emmaId],
-		subjects: ["Algorithms", "Data Structures"],
-		inPerson: true,
-		online: true,
-		hourlyRate: 45,
-	},
-	{
-		_id: noaId,
-		roles: ["Tutor", "Student"],
-		firstName: "Noa",
-		lastName: "Rivera",
-		email: "noa.rivera@example.edu",
-		passwordHash: "hash_noa",
-		program: "Data Science",
-		tutorIds: [liamId],
-		studentIds: [mayaId],
-		subjects: ["Statistics", "Python"],
-		inPerson: true,
-		online: true,
-		hourlyRate: 40,
-	},
-	{
-		_id: emmaId,
-		roles: ["Student"],
-		firstName: "Emma",
-		lastName: "Lopez",
-		email: "emma.lopez@example.edu",
-		passwordHash: "hash_emma",
-		program: "Information Systems",
-		tutorIds: [liamId],
-		studentIds: [],
-		subjects: ["Database Basics"],
-		inPerson: false,
-		online: true,
-		hourlyRate: 0,
-	},
+type SeedTutor = {
+	name: string;
+	subject: string;
+	type: "online" | "inperson" | "both";
+	cost: number;
+};
+
+const seedTutors: SeedTutor[] = [
+	{ name: "Olivia Chen", subject: "math", type: "both", cost: 40 },
+	{ name: "James Wilson", subject: "science", type: "inperson", cost: 50 },
+	{ name: "Sophia Martinez", subject: "english", type: "online", cost: 28 },
+	{ name: "Benjamin Lee", subject: "math", type: "inperson", cost: 60 },
+	{ name: "Isabella Thompson", subject: "science", type: "both", cost: 35 },
+	{ name: "Lucas Anderson", subject: "english", type: "inperson", cost: 45 },
+	{ name: "Emma White", subject: "math", type: "online", cost: 32 },
+	{ name: "Mason Harris", subject: "science", type: "inperson", cost: 55 },
+	{ name: "Amelia Clark", subject: "english", type: "online", cost: 30 },
+	{ name: "Henry Lewis", subject: "math", type: "inperson", cost: 65 },
+	{ name: "Charlotte Walker", subject: "science", type: "online", cost: 38 },
+	{ name: "Daniel Hall", subject: "english", type: "inperson", cost: 42 },
+	{ name: "Harper Young", subject: "math", type: "online", cost: 33 },
+	{ name: "Matthew King", subject: "science", type: "inperson", cost: 58 },
+	{ name: "Evelyn Scott", subject: "english", type: "online", cost: 29 },
+	{ name: "Sebastian Adams", subject: "math", type: "inperson", cost: 70 },
+	{ name: "Abigail Baker", subject: "science", type: "online", cost: 36 },
+	{ name: "Jack Nelson", subject: "english", type: "inperson", cost: 40 },
+	{ name: "Ella Carter", subject: "math", type: "online", cost: 31 },
+	{ name: "David Mitchell", subject: "science", type: "inperson", cost: 62 },
+	{ name: "Grace Perez", subject: "english", type: "online", cost: 27 },
+	{ name: "Logan Roberts", subject: "math", type: "inperson", cost: 68 },
+	{ name: "Lily Turner", subject: "science", type: "online", cost: 34 },
+	{ name: "Owen Phillips", subject: "english", type: "inperson", cost: 44 },
+	{ name: "Zoe Campbell", subject: "math", type: "online", cost: 29 },
 ];
+
+export const database: Student[] = seedTutors.map((t) => {
+	const [firstName, lastName] = t.name.split(" ");
+	const isOnline = t.type === "online" || t.type === "both";
+	const isInPerson = t.type === "inperson" || t.type === "both";
+
+	return {
+		_id: new ObjectId(),
+		roles: ["Tutor"] as Role[],
+		firstName,
+		lastName,
+		email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.edu`,
+		passwordHash: `hash_${firstName.toLowerCase()}`,
+		program: "General Tutoring",
+		tutorIds: [],
+		studentIds: [],
+		subjects: [t.subject],
+		inPerson: isInPerson,
+		online: isOnline,
+		hourlyRate: t.cost,
+	};
+});
 
 function uniqueIds(ids: ObjectId[]): ObjectId[] {
 	const byHex = new Map<string, ObjectId>();
@@ -472,11 +466,17 @@ export async function getAllDetailed(): Promise<StudentDetails[]> {
 	return Promise.all(all.map((student) => toStudentDetails(student)));
 }
 
-export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
-	const all = await getAllDetailed();
-	return all.filter((student) => student.roles.includes("Tutor"));
+export async function getAllTutors(): Promise<Student[]> {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+	return await studentsCollection.find({ roles: "Tutor" }).toArray();
 }
 
+export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
+	const tutors = await getAllTutors();
+	return Promise.all(tutors.map((tutor) => toStudentDetails(tutor)));
+}
 /**
  * Retrieves a single student by unique ID.
  * @param id - The ID of the student to retrieve.
