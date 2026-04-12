@@ -15,64 +15,39 @@
 
 			<main class="signin-layout">
 				<section class="panel tutor-panel">
-					<h1>Tutor Sign In</h1>
-					<p class="panel-copy">
-						Access your tutoring dashboard, sessions, and student
-						requests.
-					</p>
-					<form class="signin-form" action="#" method="post">
-						<label for="tutorEmail">Email</label>
+					<h1>Sign In</h1>
+					<p class="panel-copy">Sign in to your account.</p>
+					<form
+						id="signInForm"
+						class="signin-form"
+						action="#"
+						method="post"
+					>
+						<label for="signInEmail">Email</label>
 						<input
-							id="tutorEmail"
+							id="signInEmail"
 							type="email"
-							name="tutorEmail"
-							placeholder="tutor@email.com"
+							name="signInEmail"
+							placeholder="you@email.com"
 							required
 						/>
 
-						<label for="tutorPassword">Password</label>
+						<label for="signInPassword">Password</label>
 						<input
-							id="tutorPassword"
+							id="signInPassword"
 							type="password"
-							name="tutorPassword"
+							name="signInPassword"
 							placeholder="Enter your password"
 							required
 						/>
 
-						<button type="submit">Sign In as Tutor</button>
-						<p class="auth-switch">
-							No account yet?
-							<a href="sign-up.html">Create one</a>
-						</p>
-					</form>
-				</section>
+						<p
+							id="signInMessage"
+							class="auth-message"
+							aria-live="polite"
+						></p>
 
-				<section class="panel student-panel">
-					<h1>Student Sign In</h1>
-					<p class="panel-copy">
-						Sign in to browse tutors, manage bookings, and track
-						progress.
-					</p>
-					<form class="signin-form" action="#" method="post">
-						<label for="studentEmail">Email</label>
-						<input
-							id="studentEmail"
-							type="email"
-							name="studentEmail"
-							placeholder="student@email.com"
-							required
-						/>
-
-						<label for="studentPassword">Password</label>
-						<input
-							id="studentPassword"
-							type="password"
-							name="studentPassword"
-							placeholder="Enter your password"
-							required
-						/>
-
-						<button type="submit">Sign In as Student</button>
+						<button type="submit">Sign In</button>
 						<p class="auth-switch">
 							No account yet?
 							<a href="sign-up.html">Create one</a>
@@ -81,5 +56,6 @@
 				</section>
 			</main>
 		</div>
+		<script src="sign-in.js"></script>
 	</body>
 </html>
