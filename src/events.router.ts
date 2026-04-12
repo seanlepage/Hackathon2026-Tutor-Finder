@@ -3,25 +3,28 @@ import {
 	getEvents,
 	getEvent,
 	createEventHandler,
+	claimEventHandler,
+	cancelEventHandler,
 	updateEventHandler,
-	updateEventStatusHandler,
 	deleteEventHandler,
 } from "./events.controller";
 
 const eventsRouter: Router = Router();
 
-// GET /events                → all events (supports ?tutorId= and ?studentId= filters)
-// GET /events/:id            → single event
-// POST /events               → create event
-// PUT /events/:id            → update event fields
-// PATCH /events/:id/status   → update status only
-// DELETE /events/:id         → delete event
+// GET  /events                 → all events (?available=true, ?tutorId=, ?studentId=)
+// GET  /events/:id             → single event
+// POST /events                 → tutor creates availability slot
+// POST /events/:id/claim       → student claims a slot
+// POST /events/:id/cancel      → tutor cancels a slot
+// PUT  /events/:id             → tutor edits an available slot
+// DELETE /events/:id           → delete event
 
 eventsRouter.get("/", getEvents);
 eventsRouter.get("/:id", getEvent);
 eventsRouter.post("/", createEventHandler);
+eventsRouter.post("/:id/claim", claimEventHandler); // ← before /:id catch-all
+eventsRouter.post("/:id/cancel", cancelEventHandler);
 eventsRouter.put("/:id", updateEventHandler);
-eventsRouter.patch("/:id/status", updateEventStatusHandler);
 eventsRouter.delete("/:id", deleteEventHandler);
 
 export default eventsRouter;

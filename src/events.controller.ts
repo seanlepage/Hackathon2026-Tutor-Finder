@@ -2,22 +2,20 @@ import { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import {
 	getAllEvents,
+	getAvailableEvents,
 	getEventsByTutor,
 	getEventsByStudent,
 	getEventById,
 	createEvent,
+	claimEvent,
+	cancelEvent,
 	updateEvent,
-	updateEventStatus,
 	deleteEvent,
-	EventStatus,
 	EventLocation,
 } from "./events.model";
 
-const VALID_STATUSES = new Set<EventStatus>([
-	"pending",
-	"confirmed",
-	"cancelled",
-]);
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
 const VALID_LOCATIONS = new Set<EventLocation>(["online", "inperson"]);
 
 function isValidISODate(value: unknown): value is string {
@@ -33,7 +31,6 @@ function validateEventBody(
 	if (!isPartial) {
 		const required = [
 			"tutorId",
-			"studentId",
 			"subject",
 			"startTime",
 			"endTime",
@@ -51,13 +48,6 @@ function validateEventBody(
 
 	if ("tutorId" in body && !ObjectId.isValid(body.tutorId as string)) {
 		return { isValid: false, message: "tutorId must be a valid ObjectId" };
-	}
-
-	if ("studentId" in body && !ObjectId.isValid(body.studentId as string)) {
-		return {
-			isValid: false,
-			message: "studentId must be a valid ObjectId",
-		};
 	}
 
 	if (
@@ -105,13 +95,6 @@ function validateEventBody(
 		};
 	}
 
-	if ("status" in body && !VALID_STATUSES.has(body.status as EventStatus)) {
-		return {
-			isValid: false,
-			message: 'status must be "pending", "confirmed", or "cancelled"',
-		};
-	}
-
 	if ("notes" in body && typeof body.notes !== "string") {
 		return { isValid: false, message: "notes must be a string" };
 	}
@@ -123,11 +106,19 @@ function validateEventBody(
 
 /**
  * GET /events
- * Returns all events, or filtered by ?tutorId= or ?studentId=
+ * - No query params → all events
+ * - ?available=true → only available slots (for students browsing)
+ * - ?tutorId=...    → all slots for a tutor
+ * - ?studentId=...  → all claimed slots for a student
  */
 export const getEvents = async (req: Request, res: Response) => {
 	try {
-		const { tutorId, studentId } = req.query;
+		const { tutorId, studentId, available } = req.query;
+
+		if (available === "true") {
+			const events = await getAvailableEvents();
+			return res.status(200).json({ success: true, events });
+		}
 
 		if (tutorId) {
 			if (!ObjectId.isValid(tutorId as string)) {
@@ -190,7 +181,8 @@ export const getEvent = async (req: Request, res: Response) => {
 
 /**
  * POST /events
- * Creates a new tutoring event.
+ * Tutor creates a new availability slot.
+ * studentId and status are set automatically — do not pass them in the body.
  */
 export const createEventHandler = async (req: Request, res: Response) => {
 	const body = req.body as Record<string, unknown>;
@@ -205,15 +197,11 @@ export const createEventHandler = async (req: Request, res: Response) => {
 	try {
 		const event = await createEvent({
 			tutorId: new ObjectId(body.tutorId as string),
-			studentId: new ObjectId(body.studentId as string),
 			subject: (body.subject as string).trim(),
 			startTime: body.startTime as string,
 			endTime: body.endTime as string,
 			location: body.location as EventLocation,
 			notes: typeof body.notes === "string" ? body.notes.trim() : "",
-			status: VALID_STATUSES.has(body.status as EventStatus)
-				? (body.status as EventStatus)
-				: "pending",
 		});
 
 		return res.status(201).json({ success: true, event });
@@ -226,8 +214,79 @@ export const createEventHandler = async (req: Request, res: Response) => {
 };
 
 /**
+ * POST /events/:id/claim
+ * Student claims an available slot.
+ * Body: { studentId: string }
+ */
+export const claimEventHandler = async (req: Request, res: Response) => {
+	const { id } = req.params;
+	const { studentId } = req.body;
+
+	if (!ObjectId.isValid(id)) {
+		return res
+			.status(400)
+			.json({ success: false, message: "Invalid event ID format" });
+	}
+
+	if (!studentId || !ObjectId.isValid(studentId)) {
+		return res
+			.status(400)
+			.json({
+				success: false,
+				message: "studentId must be a valid ObjectId",
+			});
+	}
+
+	try {
+		const event = await claimEvent(id, studentId);
+		if (!event) {
+			return res.status(409).json({
+				success: false,
+				message: "Slot is no longer available",
+			});
+		}
+		return res.status(200).json({ success: true, event });
+	} catch (error) {
+		console.error("Error claiming event:", error);
+		return res
+			.status(500)
+			.json({ success: false, message: "Internal server error" });
+	}
+};
+
+/**
+ * POST /events/:id/cancel
+ * Tutor cancels a slot. Clears studentId if one was set.
+ */
+export const cancelEventHandler = async (req: Request, res: Response) => {
+	const { id } = req.params;
+
+	if (!ObjectId.isValid(id)) {
+		return res
+			.status(400)
+			.json({ success: false, message: "Invalid event ID format" });
+	}
+
+	try {
+		const event = await cancelEvent(id);
+		if (!event) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Event not found" });
+		}
+		return res.status(200).json({ success: true, event });
+	} catch (error) {
+		console.error("Error cancelling event:", error);
+		return res
+			.status(500)
+			.json({ success: false, message: "Internal server error" });
+	}
+};
+
+/**
  * PUT /events/:id
- * Updates any fields on an existing event.
+ * Tutor updates an available slot's fields.
+ * Only works if the slot is still available (not yet claimed).
  */
 export const updateEventHandler = async (req: Request, res: Response) => {
 	const { id } = req.params;
@@ -249,51 +308,14 @@ export const updateEventHandler = async (req: Request, res: Response) => {
 	try {
 		const updated = await updateEvent(id, body);
 		if (!updated) {
-			return res
-				.status(404)
-				.json({ success: false, message: "Event not found" });
+			return res.status(404).json({
+				success: false,
+				message: "Event not found or already claimed",
+			});
 		}
 		return res.status(200).json({ success: true, event: updated });
 	} catch (error) {
 		console.error("Error updating event:", error);
-		return res
-			.status(500)
-			.json({ success: false, message: "Internal server error" });
-	}
-};
-
-/**
- * PATCH /events/:id/status
- * Shortcut to update only the status of an event.
- * Body: { "status": "confirmed" | "cancelled" | "pending" }
- */
-export const updateEventStatusHandler = async (req: Request, res: Response) => {
-	const { id } = req.params;
-	const { status } = req.body;
-
-	if (!ObjectId.isValid(id)) {
-		return res
-			.status(400)
-			.json({ success: false, message: "Invalid event ID format" });
-	}
-
-	if (!VALID_STATUSES.has(status)) {
-		return res.status(400).json({
-			success: false,
-			message: 'status must be "pending", "confirmed", or "cancelled"',
-		});
-	}
-
-	try {
-		const updated = await updateEventStatus(id, status);
-		if (!updated) {
-			return res
-				.status(404)
-				.json({ success: false, message: "Event not found" });
-		}
-		return res.status(200).json({ success: true, event: updated });
-	} catch (error) {
-		console.error("Error updating event status:", error);
 		return res
 			.status(500)
 			.json({ success: false, message: "Internal server error" });

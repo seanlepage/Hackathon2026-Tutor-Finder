@@ -1,6 +1,6 @@
 /**
  * Model for scheduled tutoring events.
- * Each event links exactly one tutor to one student.
+ * Tutors create availability slots; students claim them.
  */
 import { Collection, ObjectId, MongoClient, MongoError } from "mongodb";
 
@@ -9,11 +9,17 @@ let schedulerClient: MongoClient;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type EventStatus = "pending" | "confirmed" | "cancelled";
+/**
+ * available   — tutor posted the slot, open for students to claim
+ * unavailable — a student has claimed the slot
+ * cancelled   — tutor cancelled the slot
+ */
+export type EventStatus = "available" | "unavailable" | "cancelled";
 export type EventLocation = "online" | "inperson";
 
 /**
- * A single tutoring session between one tutor and one student.
+ * A tutoring availability slot created by a tutor.
+ * studentId is null until a student claims the slot.
  */
 export interface Event {
 	_id?: ObjectId;
@@ -21,8 +27,11 @@ export interface Event {
 	/** ObjectId of the user with role "Tutor" */
 	tutorId: ObjectId;
 
-	/** ObjectId of the user with role "Student" */
-	studentId: ObjectId;
+	/**
+	 * ObjectId of the user with role "Student".
+	 * null when the slot is still available.
+	 */
+	studentId: ObjectId | null;
 
 	/** Subject being tutored e.g. "Math", "English" */
 	subject: string;
@@ -39,34 +48,20 @@ export interface Event {
 	/** Optional notes or description for the session */
 	notes: string;
 
-	/** Current status of the event */
+	/** Current status of the slot */
 	status: EventStatus;
 
 	/** ISO 8601 datetime string — set automatically on creation */
 	createdAt: string;
 }
 
-/**
- * Lightweight version returned in list views.
- */
-export interface EventSummary {
-	_id?: ObjectId;
-	tutorId: ObjectId;
-	studentId: ObjectId;
-	subject: string;
-	startTime: string;
-	endTime: string;
-	location: EventLocation;
-	status: EventStatus;
-}
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function normalizeStatus(value: unknown): EventStatus {
-	if (value === "confirmed" || value === "cancelled") {
+	if (value === "unavailable" || value === "cancelled") {
 		return value;
 	}
-	return "pending";
+	return "available";
 }
 
 function normalizeLocation(value: unknown): EventLocation {
@@ -92,7 +87,7 @@ function normalizeEvent(raw: Partial<Event>): Event {
 	return {
 		_id: raw._id,
 		tutorId: normalizeObjectId(raw.tutorId) ?? new ObjectId(),
-		studentId: normalizeObjectId(raw.studentId) ?? new ObjectId(),
+		studentId: normalizeObjectId(raw.studentId), // null if not provided
 		subject: normalizeString(raw.subject),
 		startTime: normalizeString(raw.startTime),
 		endTime: normalizeString(raw.endTime),
@@ -106,9 +101,9 @@ function normalizeEvent(raw: Partial<Event>): Event {
 // ─── DB Init ──────────────────────────────────────────────────────────────────
 
 /**
- * Initializes the MongoDB connection for the scheduler.
- * Uses the same environment variables as the student model,
- * but targets the "events" collection.
+ * Initializes the MongoDB connection for events.
+ * Uses the same env variables as the student model,
+ * targeting the "events" collection in the same DB.
  */
 export async function initEventsDB(): Promise<void> {
 	try {
@@ -134,11 +129,10 @@ export async function initEventsDB(): Promise<void> {
 
 		eventsCollection = db.collection("events");
 
-		// Index for fast lookups by tutor or student
 		await eventsCollection.createIndex({ tutorId: 1 });
 		await eventsCollection.createIndex({ studentId: 1 });
-		// Index for sorting / filtering by time
 		await eventsCollection.createIndex({ startTime: 1 });
+		await eventsCollection.createIndex({ status: 1 });
 
 		console.log("Events: Collection ready");
 	} catch (err) {
@@ -154,7 +148,7 @@ export async function initEventsDB(): Promise<void> {
 // ─── CRUD ─────────────────────────────────────────────────────────────────────
 
 /**
- * Returns all events in the collection.
+ * Returns all events sorted by start time.
  */
 export async function getAllEvents(): Promise<Event[]> {
 	if (!eventsCollection) {
@@ -166,7 +160,22 @@ export async function getAllEvents(): Promise<Event[]> {
 }
 
 /**
- * Returns all events for a specific tutor, sorted by start time.
+ * Returns all available slots — shown to students browsing.
+ */
+export async function getAvailableEvents(): Promise<Event[]> {
+	if (!eventsCollection) {
+		throw new Error(
+			"Events DB not initialized. Call initEventsDB() first.",
+		);
+	}
+	return await eventsCollection
+		.find({ status: "available" })
+		.sort({ startTime: 1 })
+		.toArray();
+}
+
+/**
+ * Returns all slots created by a specific tutor.
  */
 export async function getEventsByTutor(tutorId: string): Promise<Event[]> {
 	if (!eventsCollection) {
@@ -181,7 +190,7 @@ export async function getEventsByTutor(tutorId: string): Promise<Event[]> {
 }
 
 /**
- * Returns all events for a specific student, sorted by start time.
+ * Returns all slots claimed by a specific student.
  */
 export async function getEventsByStudent(studentId: string): Promise<Event[]> {
 	if (!eventsCollection) {
@@ -208,11 +217,11 @@ export async function getEventById(id: string): Promise<Event | null> {
 }
 
 /**
- * Creates a new event.
- * @param data - Event fields (without _id or createdAt — those are set here).
+ * Creates a new availability slot.
+ * studentId is always null on creation — filled when a student claims it.
  */
 export async function createEvent(
-	data: Omit<Event, "_id" | "createdAt">,
+	data: Omit<Event, "_id" | "createdAt" | "studentId" | "status">,
 ): Promise<Event> {
 	if (!eventsCollection) {
 		throw new Error(
@@ -222,6 +231,8 @@ export async function createEvent(
 
 	const newEvent: Event = normalizeEvent({
 		...data,
+		studentId: null,
+		status: "available",
 		createdAt: new Date().toISOString(),
 	});
 
@@ -230,12 +241,13 @@ export async function createEvent(
 }
 
 /**
- * Updates an existing event by ID.
- * Only the fields provided in `data` are changed.
+ * Claims an available slot for a student.
+ * Sets studentId and flips status to "unavailable".
+ * Returns null if the slot doesn't exist or is already taken.
  */
-export async function updateEvent(
-	id: string,
-	data: Partial<Omit<Event, "_id" | "createdAt">>,
+export async function claimEvent(
+	eventId: string,
+	studentId: string,
 ): Promise<Event | null> {
 	if (!eventsCollection) {
 		throw new Error(
@@ -244,8 +256,13 @@ export async function updateEvent(
 	}
 
 	const result = await eventsCollection.findOneAndUpdate(
-		{ _id: new ObjectId(id) },
-		{ $set: data },
+		{ _id: new ObjectId(eventId), status: "available" }, // only claim if still available
+		{
+			$set: {
+				studentId: new ObjectId(studentId),
+				status: "unavailable",
+			},
+		},
 		{ returnDocument: "after" },
 	);
 
@@ -253,13 +270,51 @@ export async function updateEvent(
 }
 
 /**
- * Updates the status of an event (pending → confirmed → cancelled).
+ * Cancels a slot — tutor only.
+ * Clears studentId if one was set.
  */
-export async function updateEventStatus(
+export async function cancelEvent(id: string): Promise<Event | null> {
+	if (!eventsCollection) {
+		throw new Error(
+			"Events DB not initialized. Call initEventsDB() first.",
+		);
+	}
+
+	const result = await eventsCollection.findOneAndUpdate(
+		{ _id: new ObjectId(id) },
+		{
+			$set: {
+				status: "cancelled",
+				studentId: null,
+			},
+		},
+		{ returnDocument: "after" },
+	);
+
+	return result.value ?? null;
+}
+
+/**
+ * Updates fields on an existing event (tutor editing their slot).
+ * Only works on available slots — can't edit a claimed slot.
+ */
+export async function updateEvent(
 	id: string,
-	status: EventStatus,
+	data: Partial<Omit<Event, "_id" | "createdAt" | "studentId" | "status">>,
 ): Promise<Event | null> {
-	return updateEvent(id, { status });
+	if (!eventsCollection) {
+		throw new Error(
+			"Events DB not initialized. Call initEventsDB() first.",
+		);
+	}
+
+	const result = await eventsCollection.findOneAndUpdate(
+		{ _id: new ObjectId(id), status: "available" },
+		{ $set: data },
+		{ returnDocument: "after" },
+	);
+
+	return result.value ?? null;
 }
 
 /**
