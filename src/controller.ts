@@ -7,8 +7,8 @@ import { Request, Response } from "express";
 import {
 	getAllDetailed,
 	getOneDetailed,
-        getByEmail,
-        addOne,
+	getByEmail,
+	addOne,
 	Role,
 	Student,
 	updateOneStudent,
@@ -632,42 +632,44 @@ export const rateTutorById = async (req: Request, res: Response) => {
 };
 
 export const signInAccount = async (req: Request, res: Response) => {
-        const { email, passwordHash } = req.body as {
+	const { email, passwordHash } = req.body as {
 		email?: unknown;
 		passwordHash?: unknown;
 	};
 
-        if (!isNonEmptyString(email) || !isNonEmptyString(passwordHash)) {
-                return res.status(400).json({
-                        success: false,
-                        message: "email and passwordHash are required",
-                });
-        }
-        try {
-                const account = await getByEmail(email);
+	if (!isNonEmptyString(email) || !isNonEmptyString(passwordHash)) {
+		return res.status(400).json({
+			success: false,
+			message: "email and passwordHash are required",
+		});
+	}
 
-                if (!account || account.passwordHash !== passwordHash) {
-                        return res.status(401).json({
-                                success: false,
-                                message: "Invalid email or password",
-                        });
-                }
-                return res.status(200).json({
-                        success: true,
-                        message: "Sign in successful",
-                        account: {
-                                _id: account._id,
-                                firstName: account.firstName,
-                                lastName: account.lastName,
-                                email: account.email,
-                                roles: account.roles,
-                        },
-                });
-        } catch (error) {
-                console.error("Error during sign in:", error);
-                return res.status(500).json({
-                        success: false,
-                        message: "Internal server error",
-                });
-        }
+	try {
+		const account = await getByEmail(email);
+
+		if (!account || account.passwordHash !== passwordHash) {
+			return res.status(401).json({
+				success: false,
+				message: "Invalid email or password",
+			});
+		}
+
+		return res.status(200).json({
+			success: true,
+			message: "Sign in successful",
+			account: {
+				_id: account._id,
+				firstName: account.firstName,
+				lastName: account.lastName,
+				email: account.email,
+				roles: account.roles,
+			},
+		});
+	} catch (error) {
+		console.error("Error during sign in:", error);
+		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
 };
