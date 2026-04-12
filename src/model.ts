@@ -647,3 +647,11 @@ export async function rateTutor(
 
 	return result.value;
 }
+
+export async function getByEmail(email: string): Promise<Student | null> {
+if (!studentsCollection) {
+throw new Error("Database not initialized. Call initDB() first.");
+}
+
+return studentsCollection.findOne({ email: email.trim().toLowerCase() });
+}

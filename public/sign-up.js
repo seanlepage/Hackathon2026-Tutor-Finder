@@ -216,6 +216,7 @@ signupForm.addEventListener("submit", async (event) => {
 		roleStudent.checked = !roleTutor.checked;
 		roleTutor.checked = false;
 		applyRoles();
+		window.location.href = "index.html";
 	} catch (error) {
 		setFormMessage(error.message || "Could not create account.", "error");
 	} finally {

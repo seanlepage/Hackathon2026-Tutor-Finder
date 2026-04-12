@@ -16,28 +16,36 @@
 			<main class="signin-layout">
 				<section class="panel tutor-panel">
 					<h1>Sign In</h1>
-					<p class="panel-copy">
-						Sign in to browse tutors, manage bookings, and track
-						progress.
-					</p>
-					<form class="signin-form" action="#" method="post">
-						<label for="studentEmail">Email</label>
+					<p class="panel-copy">Sign in to your account.</p>
+					<form
+						id="signInForm"
+						class="signin-form"
+						action="#"
+						method="post"
+					>
+						<label for="signInEmail">Email</label>
 						<input
-							id="studentEmail"
+							id="signInEmail"
 							type="email"
-							name="studentEmail"
-							placeholder="student@email.com"
+							name="signInEmail"
+							placeholder="you@email.com"
 							required
 						/>
 
-						<label for="studentPassword">Password</label>
+						<label for="signInPassword">Password</label>
 						<input
-							id="studentPassword"
+							id="signInPassword"
 							type="password"
-							name="studentPassword"
+							name="signInPassword"
 							placeholder="Enter your password"
 							required
 						/>
+
+						<p
+							id="signInMessage"
+							class="auth-message"
+							aria-live="polite"
+						></p>
 
 						<button type="submit">Sign In</button>
 						<p class="auth-switch">
@@ -45,7 +53,9 @@
 							<a href="sign-up.html">Create one</a>
 						</p>
 					</form>
+				</section>
 			</main>
 		</div>
+		<script src="sign-in.js"></script>
 	</body>
 </html>
