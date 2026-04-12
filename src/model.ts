@@ -32,6 +32,12 @@ export interface Student {
 	program: string;
 	tutorIds: ObjectId[];
 	studentIds: ObjectId[];
+	subjects: string[];
+	inPerson: boolean;
+	online: boolean;
+	hourlyRate: number;
+	rating: number;
+	ratingCount: number;
 }
 
 export interface StudentProfile {
@@ -41,6 +47,12 @@ export interface StudentProfile {
 	lastName: string;
 	email: string;
 	program: string;
+	subjects: string[];
+	inPerson: boolean;
+	online: boolean;
+	hourlyRate: number;
+	rating: number;
+	ratingCount: number;
 }
 
 export interface StudentDetails extends Student {
@@ -56,52 +68,64 @@ const liamId = new ObjectId();
 const noaId = new ObjectId();
 const emmaId = new ObjectId();
 
-export const database: Student[] = [
-	{
-		_id: mayaId,
-		roles: ["Student"],
-		firstName: "Maya",
-		lastName: "Patel",
-		email: "maya.patel@example.edu",
-		passwordHash: "hash_maya",
-		program: "Computer Science",
-		tutorIds: [liamId, noaId],
-		studentIds: [],
-	},
-	{
-		_id: liamId,
-		roles: ["Tutor"],
-		firstName: "Liam",
-		lastName: "Chen",
-		email: "liam.chen@example.edu",
-		passwordHash: "hash_liam",
-		program: "Software Engineering",
-		tutorIds: [],
-		studentIds: [mayaId, emmaId],
-	},
-	{
-		_id: noaId,
-		roles: ["Tutor", "Student"],
-		firstName: "Noa",
-		lastName: "Rivera",
-		email: "noa.rivera@example.edu",
-		passwordHash: "hash_noa",
-		program: "Data Science",
-		tutorIds: [liamId],
-		studentIds: [mayaId],
-	},
-	{
-		_id: emmaId,
-		roles: ["Student"],
-		firstName: "Emma",
-		lastName: "Lopez",
-		email: "emma.lopez@example.edu",
-		passwordHash: "hash_emma",
-		program: "Information Systems",
-		tutorIds: [liamId],
-		studentIds: [],
-	},
+type SeedTutor = {
+	name: string;
+	subject: string;
+	type: "online" | "inperson" | "both";
+	cost: number;
+};
+
+const seedTutors: SeedTutor[] = [
+	{ name: "Olivia Chen", subject: "math", type: "both", cost: 40 },
+	{ name: "James Wilson", subject: "science", type: "inperson", cost: 50 },
+	{ name: "Sophia Martinez", subject: "english", type: "online", cost: 28 },
+	{ name: "Benjamin Lee", subject: "math", type: "inperson", cost: 60 },
+	{ name: "Isabella Thompson", subject: "science", type: "both", cost: 35 },
+	{ name: "Lucas Anderson", subject: "english", type: "inperson", cost: 45 },
+	{ name: "Emma White", subject: "math", type: "online", cost: 32 },
+	{ name: "Mason Harris", subject: "science", type: "inperson", cost: 55 },
+	{ name: "Amelia Clark", subject: "english", type: "online", cost: 30 },
+	{ name: "Henry Lewis", subject: "math", type: "inperson", cost: 65 },
+	{ name: "Charlotte Walker", subject: "science", type: "online", cost: 38 },
+	{ name: "Daniel Hall", subject: "english", type: "inperson", cost: 42 },
+	{ name: "Harper Young", subject: "math", type: "online", cost: 33 },
+	{ name: "Matthew King", subject: "science", type: "inperson", cost: 58 },
+	{ name: "Evelyn Scott", subject: "english", type: "online", cost: 29 },
+	{ name: "Sebastian Adams", subject: "math", type: "inperson", cost: 70 },
+	{ name: "Abigail Baker", subject: "science", type: "online", cost: 36 },
+	{ name: "Jack Nelson", subject: "english", type: "inperson", cost: 40 },
+	{ name: "Ella Carter", subject: "math", type: "online", cost: 31 },
+	{ name: "David Mitchell", subject: "science", type: "inperson", cost: 62 },
+	{ name: "Grace Perez", subject: "english", type: "online", cost: 27 },
+	{ name: "Logan Roberts", subject: "math", type: "inperson", cost: 68 },
+	{ name: "Lily Turner", subject: "science", type: "online", cost: 34 },
+	{ name: "Owen Phillips", subject: "english", type: "inperson", cost: 44 },
+	{ name: "Zoe Campbell", subject: "math", type: "online", cost: 29 },
 ];
+
+export const database: Student[] = seedTutors.map((t) => {
+	const [firstName, lastName] = t.name.split(" ");
+	const isOnline = t.type === "online" || t.type === "both";
+	const isInPerson = t.type === "inperson" || t.type === "both";
+
+	return {
+		_id: new ObjectId(),
+		roles: ["Tutor"] as Role[],
+		firstName,
+		lastName,
+		email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.edu`,
+		passwordHash: `hash_${firstName.toLowerCase()}`,
+		program: "General Tutoring",
+		tutorIds: [],
+		studentIds: [],
+		subjects: [t.subject],
+		inPerson: isInPerson,
+		online: isOnline,
+		hourlyRate: t.cost,
+		rating: 0,
+		ratingCount: 0,
+	};
+});
 
 function uniqueIds(ids: ObjectId[]): ObjectId[] {
 	const byHex = new Map<string, ObjectId>();
@@ -212,6 +236,12 @@ function toProfile(student: Student): StudentProfile {
 		lastName: normalized.lastName,
 		email: normalized.email,
 		program: normalized.program,
+		subjects: normalized.subjects,
+		inPerson: normalized.inPerson,
+		online: normalized.online,
+		hourlyRate: normalized.hourlyRate,
+		rating: normalized.rating,
+		ratingCount: normalized.ratingCount,
 	};
 }
 
@@ -253,7 +283,52 @@ function normalizeStudentDocument(
 		program: typeof raw.program === "string" ? raw.program : "",
 		tutorIds,
 		studentIds,
+		subjects: normalizeSubjects(raw.subjects),
+		inPerson: normalizeBoolean(raw.inPerson),
+		online: normalizeBoolean(raw.online),
+		hourlyRate: normalizeHourlyRate(raw.hourlyRate),
+		rating: normalizeRating(raw.rating),
+		ratingCount: normalizeRatingCount(raw.ratingCount),
 	};
+}
+
+function normalizeSubjects(value: unknown): string[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	return value
+		.filter((v): v is string => typeof v === "string")
+		.map((subject) => subject.trim())
+		.filter((subject) => subject.length > 0);
+}
+
+function normalizeBoolean(value: unknown): boolean {
+	return typeof value === "boolean" ? value : false;
+}
+
+function normalizeHourlyRate(value: unknown): number {
+	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
+		return 0;
+	}
+
+	return value;
+}
+
+function normalizeRating(value: unknown): number {
+	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
+		return 0;
+	}
+
+	return value;
+}
+
+function normalizeRatingCount(value: unknown): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		return 0;
+	}
+
+	return value;
 }
 
 function normalizeObjectIdArray(value: unknown): ObjectId[] {
@@ -417,21 +492,17 @@ export async function getAllDetailed(): Promise<StudentDetails[]> {
 	return Promise.all(all.map((student) => toStudentDetails(student)));
 }
 
-/**
- * Retrieves all users with the "Tutor" role.
- */
 export async function getAllTutors(): Promise<Student[]> {
-    if (!studentsCollection) {
-        throw new Error("Database not initialized. Call initDB() first.");
-    }
-    return await studentsCollection.find({ roles: "Tutor" }).toArray();
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+	return await studentsCollection.find({ roles: "Tutor" }).toArray();
 }
 
 export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
-    const tutors = await getAllTutors();
-    return Promise.all(tutors.map((tutor) => toStudentDetails(tutor)));
+	const tutors = await getAllTutors();
+	return Promise.all(tutors.map((tutor) => toStudentDetails(tutor)));
 }
-
 /**
  * Retrieves a single student by unique ID.
  * @param id - The ID of the student to retrieve.
@@ -543,4 +614,36 @@ export async function deleteOne(
 	}
 
 	return deleteResult;
+}
+
+export async function rateTutor(
+	tutorId: string,
+	newScore: number,
+): Promise<Student | null> {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+
+	const existingTutor = await getOne(tutorId);
+	if (!existingTutor || !existingTutor.roles.includes("Tutor")) {
+		return null;
+	}
+
+	const currentRating = normalizeRating(existingTutor.rating);
+	const currentCount = normalizeRatingCount(existingTutor.ratingCount);
+	const nextCount = currentCount + 1;
+	const nextRating = (currentRating * currentCount + newScore) / nextCount;
+
+	const result = await studentsCollection.findOneAndUpdate(
+		{ _id: new ObjectId(tutorId) },
+		{
+			$set: {
+				rating: nextRating,
+				ratingCount: nextCount,
+			},
+		},
+		{ returnDocument: "after" },
+	);
+
+	return result.value;
 }
