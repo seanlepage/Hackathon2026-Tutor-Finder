@@ -155,8 +155,8 @@ async function loadTutors() {
 				ratingCount: t.ratingCount ?? 0,
 			}));
 		}
-	} catch (err) {
-		console.error("Failed to load tutors:", err);
+	} catch (error) {
+		console.error("Failed to load tutors:", error);
 	}
 
 	renderTutors();
