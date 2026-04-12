@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
 	createStudent,
+	createTutor,
 	deleteStudent,
 	getAllStudents,
 	getAllTutors,
@@ -15,6 +16,8 @@ const studentRouter: Router = Router();
 studentRouter.get("/", getAllStudents); // Get all students
 
 studentRouter.get("/tutors", getAllTutors);
+
+studentRouter.post("/tutors", createTutor);
 
 studentRouter.get("/:id", getOneStudent);
 
