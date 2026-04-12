@@ -7,14 +7,12 @@ import { Request, Response } from "express";
 import {
 	getAllDetailed,
 	getOneDetailed,
-	getByEmail,
 	addOne,
-	Role,
-	Student,
 	updateOneStudent,
 	deleteOne,
 	resetSeedData,
 	getAllTutorsDetailed,
+	getByEmail,
 	rateTutor,
 } from "./model";
 import { ObjectId } from "mongodb";
@@ -51,123 +49,22 @@ function validateRoles(value: unknown): value is ("Tutor" | "Student")[] {
 	);
 }
 
-type AccountKind = "Student" | "Tutor";
-
-function getRequestedRoles(
-	body: Record<string, unknown>,
-	fallbackRole: Role,
-): Role[] {
-	if (!validateRoles(body.roles)) {
-		return [fallbackRole];
-	}
-
-	return [...new Set(body.roles)] as Role[];
-}
-
-function validateTutorFields(body: Record<string, unknown>): {
-	isValid: boolean;
-	message?: string;
-} {
-	const requiredTutorFields = [
-		"subjects",
-		"inPerson",
-		"online",
-		"hourlyRate",
-	];
-
-	for (const field of requiredTutorFields) {
-		if (!(field in body)) {
-			return {
-				isValid: false,
-				message: `Missing required field: ${field}`,
-			};
-		}
-	}
-
-	return { isValid: true };
-}
-
-function validateAccountBody(
-	body: Record<string, unknown>,
-	isPartial: boolean,
-	accountKind: AccountKind,
-	requestedRoles?: Role[],
-): { isValid: boolean; message?: string } {
-	const baseValidation = validateStudentBody(body, isPartial);
-	if (!baseValidation.isValid) {
-		return baseValidation;
-	}
-
-	const shouldRequireTutorFields =
-		!isPartial &&
-		(accountKind === "Tutor" ||
-			Boolean(requestedRoles && requestedRoles.includes("Tutor")));
-
-	if (shouldRequireTutorFields) {
-		const tutorValidation = validateTutorFields(body);
-		if (!tutorValidation.isValid) {
-			return tutorValidation;
-		}
-	}
-
-	return { isValid: true };
-}
-
-function buildAccountPayload(
-	body: Record<string, unknown>,
-	roles: Role[],
-): Student {
-	const tutorIds = parseObjectIdArray(body.tutorIds) ?? [];
-	const studentIds = parseObjectIdArray(body.studentIds) ?? [];
-	const subjects = Array.isArray(body.subjects)
-		? body.subjects
-				.filter(
-					(subject): subject is string => typeof subject === "string",
-				)
-				.map((subject) => subject.trim())
-				.filter((subject) => subject.length > 0)
-		: [];
-
-	return {
-		roles,
-		firstName: (body.firstName as string).trim(),
-		lastName: (body.lastName as string).trim(),
-		email: (body.email as string).trim().toLowerCase(),
-		passwordHash: (body.passwordHash as string).trim(),
-		program: (body.program as string).trim(),
-		tutorIds,
-		studentIds,
-		subjects,
-		inPerson: typeof body.inPerson === "boolean" ? body.inPerson : false,
-		online: typeof body.online === "boolean" ? body.online : false,
-		hourlyRate:
-			typeof body.hourlyRate === "number" &&
-			!Number.isNaN(body.hourlyRate)
-				? body.hourlyRate
-				: 0,
-		rating:
-			typeof body.rating === "number" && !Number.isNaN(body.rating)
-				? body.rating
-				: 0,
-		ratingCount:
-			typeof body.ratingCount === "number" &&
-			Number.isInteger(body.ratingCount)
-				? body.ratingCount
-				: 0,
-	};
-}
-
 function validateStudentBody(
 	body: Record<string, unknown>,
 	isPartial: boolean,
 ): { isValid: boolean; message?: string } {
 	if (!isPartial) {
 		const requiredFields = [
+			"roles",
 			"firstName",
 			"lastName",
 			"email",
 			"passwordHash",
 			"program",
+			"subjects",
+			"inPerson",
+			"online",
+			"hourlyRate",
 		];
 
 		for (const field of requiredFields) {
@@ -350,19 +247,13 @@ export const getOneStudent = async (req: Request, res: Response) => {
 };
 
 /**
- * POST /students - Adds a new student account to the database.
+ * POST /students - Adds a new student to the database.
  */
 export const createStudent = async (req: Request, res: Response) => {
-	console.log(`Adding a new student account `);
+	console.log(`Adding a new student `);
 	try {
 		const newStudent = req.body as Record<string, unknown>;
-		const requestedRoles = getRequestedRoles(newStudent, "Student");
-		const validation = validateAccountBody(
-			newStudent,
-			false,
-			"Student",
-			requestedRoles,
-		);
+		const validation = validateStudentBody(newStudent, false);
 
 		if (!validation.isValid) {
 			res.status(400).json({
@@ -372,9 +263,27 @@ export const createStudent = async (req: Request, res: Response) => {
 			return;
 		}
 
-		const result = await addOne(
-			buildAccountPayload(newStudent, requestedRoles),
-		);
+		const tutorIds = parseObjectIdArray(newStudent.tutorIds) ?? [];
+		const studentIds = parseObjectIdArray(newStudent.studentIds) ?? [];
+
+		const result = await addOne({
+			roles: [...new Set(newStudent.roles as ("Tutor" | "Student")[])],
+			firstName: (newStudent.firstName as string).trim(),
+			lastName: (newStudent.lastName as string).trim(),
+			email: (newStudent.email as string).trim().toLowerCase(),
+			passwordHash: (newStudent.passwordHash as string).trim(),
+			program: (newStudent.program as string).trim(),
+			tutorIds,
+			studentIds,
+			subjects: (newStudent.subjects as string[]).map((subject) =>
+				subject.trim(),
+			),
+			inPerson: newStudent.inPerson as boolean,
+			online: newStudent.online as boolean,
+			hourlyRate: newStudent.hourlyRate as number,
+			rating: 0,
+			ratingCount: 0,
+		});
 
 		res.status(201).json({
 			success: true,
@@ -382,38 +291,6 @@ export const createStudent = async (req: Request, res: Response) => {
 		});
 	} catch (error) {
 		console.error("Error adding student:", error);
-		res.status(500).json({
-			success: false,
-			message: "Internal server error",
-		});
-	}
-};
-
-/**
- * POST /tutors - Adds a new tutor account to the database.
- */
-export const createTutor = async (req: Request, res: Response) => {
-	console.log(`Adding a new tutor account `);
-	try {
-		const newTutor = req.body as Record<string, unknown>;
-		const validation = validateAccountBody(newTutor, false, "Tutor");
-
-		if (!validation.isValid) {
-			res.status(400).json({
-				success: false,
-				message: validation.message,
-			});
-			return;
-		}
-
-		const result = await addOne(buildAccountPayload(newTutor, ["Tutor"]));
-
-		res.status(201).json({
-			success: true,
-			tutor: result,
-		});
-	} catch (error) {
-		console.error("Error adding tutor:", error);
 		res.status(500).json({
 			success: false,
 			message: "Internal server error",
@@ -496,14 +373,6 @@ export const updateStudent = async (req: Request, res: Response) => {
 
 		if ("hourlyRate" in updatedData) {
 			payload.hourlyRate = updatedData.hourlyRate as number;
-		}
-
-		if ("rating" in updatedData) {
-			payload.rating = updatedData.rating as number;
-		}
-
-		if ("ratingCount" in updatedData) {
-			payload.ratingCount = updatedData.ratingCount as number;
 		}
 
 		const updatedStudent = await updateOneStudent(studentId, payload);
@@ -590,9 +459,94 @@ export const getAllTutors = async (req: Request, res: Response) => {
 	}
 };
 
+export const signInAccount = async (req: Request, res: Response) => {
+	const { email, passwordHash } = req.body;
+
+	if (!email || !passwordHash) {
+		return res.status(400).json({
+			success: false,
+			message: "Email and passwordHash are required.",
+		});
+	}
+
+	try {
+		const account = await getByEmail(email);
+
+		if (!account || account.passwordHash !== passwordHash) {
+			return res.status(401).json({
+				success: false,
+				message: "Invalid email or password.",
+			});
+		}
+
+		// Strip passwordHash before sending back to client
+		const { passwordHash: _, ...safeAccount } = account;
+
+		return res.status(200).json({
+			success: true,
+			account: safeAccount,
+		});
+	} catch (error) {
+		console.error("Error signing in:", error);
+		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+/**
+ * POST /students/tutors - Adds a new tutor account to the database.
+ */
+export const createTutor = async (req: Request, res: Response) => {
+	try {
+		const newTutor = req.body as Record<string, unknown>;
+		const validation = validateStudentBody(newTutor, false);
+
+		if (!validation.isValid) {
+			return res.status(400).json({
+				success: false,
+				message: validation.message,
+			});
+		}
+
+		const result = await addOne({
+			roles: ["Tutor"],
+			firstName: (newTutor.firstName as string).trim(),
+			lastName: (newTutor.lastName as string).trim(),
+			email: (newTutor.email as string).trim().toLowerCase(),
+			passwordHash: (newTutor.passwordHash as string).trim(),
+			program: (newTutor.program as string).trim(),
+			tutorIds: [],
+			studentIds: [],
+			subjects: (newTutor.subjects as string[]).map((s) => s.trim()),
+			inPerson: newTutor.inPerson as boolean,
+			online: newTutor.online as boolean,
+			hourlyRate: newTutor.hourlyRate as number,
+			rating: 0,
+			ratingCount: 0,
+		});
+
+		return res.status(201).json({
+			success: true,
+			tutor: result,
+		});
+	} catch (error) {
+		console.error("Error adding tutor:", error);
+		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+/**
+ * POST /students/tutors/:id/rate - Rates a tutor by ID.
+ * Body: { score: number }
+ */
 export const rateTutorById = async (req: Request, res: Response) => {
 	const tutorId = req.params.id;
-	const newScore = req.body?.score;
+	const { score } = req.body;
 
 	if (!ObjectId.isValid(tutorId)) {
 		return res.status(400).json({
@@ -601,15 +555,20 @@ export const rateTutorById = async (req: Request, res: Response) => {
 		});
 	}
 
-	if (typeof newScore !== "number" || Number.isNaN(newScore)) {
+	if (
+		typeof score !== "number" ||
+		Number.isNaN(score) ||
+		score < 0 ||
+		score > 5
+	) {
 		return res.status(400).json({
 			success: false,
-			message: "score must be a number",
+			message: "score must be a number between 0 and 5",
 		});
 	}
 
 	try {
-		const updatedTutor = await rateTutor(tutorId, newScore);
+		const updatedTutor = await rateTutor(tutorId, score);
 
 		if (!updatedTutor) {
 			return res.status(404).json({
@@ -624,49 +583,6 @@ export const rateTutorById = async (req: Request, res: Response) => {
 		});
 	} catch (error) {
 		console.error("Error rating tutor:", error);
-		return res.status(500).json({
-			success: false,
-			message: "Internal server error",
-		});
-	}
-};
-
-export const signInAccount = async (req: Request, res: Response) => {
-	const { email, passwordHash } = req.body as {
-		email?: unknown;
-		passwordHash?: unknown;
-	};
-
-	if (!isNonEmptyString(email) || !isNonEmptyString(passwordHash)) {
-		return res.status(400).json({
-			success: false,
-			message: "email and passwordHash are required",
-		});
-	}
-
-	try {
-		const account = await getByEmail(email);
-
-		if (!account || account.passwordHash !== passwordHash) {
-			return res.status(401).json({
-				success: false,
-				message: "Invalid email or password",
-			});
-		}
-
-		return res.status(200).json({
-			success: true,
-			message: "Sign in successful",
-			account: {
-				_id: account._id,
-				firstName: account.firstName,
-				lastName: account.lastName,
-				email: account.email,
-				roles: account.roles,
-			},
-		});
-	} catch (error) {
-		console.error("Error during sign in:", error);
 		return res.status(500).json({
 			success: false,
 			message: "Internal server error",
