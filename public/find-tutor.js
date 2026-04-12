@@ -4,6 +4,30 @@ let tutors = [];
 const rawUser = localStorage.getItem("signedInUser");
 const signedInUser = rawUser ? JSON.parse(rawUser) : null;
 const isStudent = signedInUser?.roles?.includes("Student");
+const raterId = signedInUser?._id;
+
+const signUpLink = document.getElementById("signUpLink");
+const signInLink = document.getElementById("signInLink");
+const signOutLink = document.getElementById("signOutLink");
+const userGreeting = document.getElementById("userGreeting");
+
+if (signedInUser) {
+	if (signUpLink) signUpLink.classList.add("hidden");
+	if (signInLink) signInLink.classList.add("hidden");
+	if (userGreeting) {
+		userGreeting.textContent = `Hi, ${signedInUser.firstName}`;
+		userGreeting.classList.remove("hidden");
+	}
+	if (signOutLink) signOutLink.classList.remove("hidden");
+}
+
+if (signOutLink) {
+	signOutLink.addEventListener("click", (e) => {
+		e.preventDefault();
+		localStorage.removeItem("signedInUser");
+		window.location.reload();
+	});
+}
 
 const nameSearch = document.getElementById("nameSearch");
 const subjectFilter = document.getElementById("subjectFilter");
@@ -39,11 +63,16 @@ function renderStars(tutorId, rating, ratingCount) {
 }
 
 async function submitRating(tutorId, score) {
+	if (!isStudent || !raterId) {
+		alert("Please sign in as a student to rate tutors.");
+		return;
+	}
+
 	try {
 		const res = await fetch(`/students/tutors/${tutorId}/rate`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ score }),
+			body: JSON.stringify({ score, raterId }),
 		});
 		const data = await res.json();
 		if (!res.ok || !data.success) throw new Error(data.message);
@@ -56,7 +85,7 @@ async function submitRating(tutorId, score) {
 		renderTutors();
 	} catch (err) {
 		console.error("Failed to submit rating:", err);
-		alert("Could not submit rating. Please try again.");
+		alert(err?.message || "Could not submit rating. Please try again.");
 	}
 }
 

@@ -182,12 +182,13 @@ async function loadEvents() {
 					? 'You haven\'t posted any slots yet. Click "Post a Slot" above to get started.'
 					: "No slots available right now. Check back soon!",
 			);
-			return;
+		} else {
+			eventsList.innerHTML = data.events
+				.map((event) =>
+					renderEventCard(event, { showClaim, showCancel }),
+				)
+				.join("");
 		}
-
-		eventsList.innerHTML = data.events
-			.map((event) => renderEventCard(event, { showClaim, showCancel }))
-			.join("");
 
 		// If student, also load their claimed slots below
 		if (isStudent) {

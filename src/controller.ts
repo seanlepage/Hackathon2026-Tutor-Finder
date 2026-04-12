@@ -542,11 +542,11 @@ export const createTutor = async (req: Request, res: Response) => {
 
 /**
  * POST /students/tutors/:id/rate - Rates a tutor by ID.
- * Body: { score: number }
+ * Body: { score: number, raterId: string }
  */
 export const rateTutorById = async (req: Request, res: Response) => {
 	const tutorId = req.params.id;
-	const { score } = req.body;
+	const { score, raterId } = req.body;
 
 	if (!ObjectId.isValid(tutorId)) {
 		return res.status(400).json({
@@ -558,28 +558,56 @@ export const rateTutorById = async (req: Request, res: Response) => {
 	if (
 		typeof score !== "number" ||
 		Number.isNaN(score) ||
-		score < 0 ||
+		score < 1 ||
 		score > 5
 	) {
 		return res.status(400).json({
 			success: false,
-			message: "score must be a number between 0 and 5",
+			message: "score must be a number between 1 and 5",
+		});
+	}
+
+	if (typeof raterId !== "string" || !ObjectId.isValid(raterId)) {
+		return res.status(400).json({
+			success: false,
+			message: "raterId must be a valid student ID",
 		});
 	}
 
 	try {
-		const updatedTutor = await rateTutor(tutorId, score);
+		const ratingResult = await rateTutor(tutorId, score, raterId);
 
-		if (!updatedTutor) {
-			return res.status(404).json({
+		if (ratingResult.status !== "ok") {
+			if (ratingResult.status === "not-found") {
+				return res.status(404).json({
+					success: false,
+					message: "Tutor not found",
+				});
+			}
+
+			if (ratingResult.status === "rater-not-found") {
+				return res.status(404).json({
+					success: false,
+					message: "Rater account not found",
+				});
+			}
+
+			if (ratingResult.status === "not-student") {
+				return res.status(403).json({
+					success: false,
+					message: "Only students can rate tutors",
+				});
+			}
+
+			return res.status(409).json({
 				success: false,
-				message: "Tutor not found",
+				message: "You have already rated this tutor",
 			});
 		}
 
 		return res.status(200).json({
 			success: true,
-			tutor: updatedTutor,
+			tutor: ratingResult.tutor,
 		});
 	} catch (error) {
 		console.error("Error rating tutor:", error);

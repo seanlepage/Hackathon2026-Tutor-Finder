@@ -38,6 +38,7 @@ export interface Student {
 	hourlyRate: number;
 	rating: number;
 	ratingCount: number;
+	ratedTutorIds?: ObjectId[];
 }
 
 export interface StudentProfile {
@@ -73,34 +74,211 @@ type SeedTutor = {
 	subject: string;
 	type: "online" | "inperson" | "both";
 	cost: number;
+	rating: number;
+	ratingCount: number;
 };
 
 const seedTutors: SeedTutor[] = [
-	{ name: "Olivia Chen", subject: "math", type: "both", cost: 40 },
-	{ name: "James Wilson", subject: "science", type: "inperson", cost: 50 },
-	{ name: "Sophia Martinez", subject: "english", type: "online", cost: 28 },
-	{ name: "Benjamin Lee", subject: "math", type: "inperson", cost: 60 },
-	{ name: "Isabella Thompson", subject: "science", type: "both", cost: 35 },
-	{ name: "Lucas Anderson", subject: "english", type: "inperson", cost: 45 },
-	{ name: "Emma White", subject: "math", type: "online", cost: 32 },
-	{ name: "Mason Harris", subject: "science", type: "inperson", cost: 55 },
-	{ name: "Amelia Clark", subject: "english", type: "online", cost: 30 },
-	{ name: "Henry Lewis", subject: "math", type: "inperson", cost: 65 },
-	{ name: "Charlotte Walker", subject: "science", type: "online", cost: 38 },
-	{ name: "Daniel Hall", subject: "english", type: "inperson", cost: 42 },
-	{ name: "Harper Young", subject: "math", type: "online", cost: 33 },
-	{ name: "Matthew King", subject: "science", type: "inperson", cost: 58 },
-	{ name: "Evelyn Scott", subject: "english", type: "online", cost: 29 },
-	{ name: "Sebastian Adams", subject: "math", type: "inperson", cost: 70 },
-	{ name: "Abigail Baker", subject: "science", type: "online", cost: 36 },
-	{ name: "Jack Nelson", subject: "english", type: "inperson", cost: 40 },
-	{ name: "Ella Carter", subject: "math", type: "online", cost: 31 },
-	{ name: "David Mitchell", subject: "science", type: "inperson", cost: 62 },
-	{ name: "Grace Perez", subject: "english", type: "online", cost: 27 },
-	{ name: "Logan Roberts", subject: "math", type: "inperson", cost: 68 },
-	{ name: "Lily Turner", subject: "science", type: "online", cost: 34 },
-	{ name: "Owen Phillips", subject: "english", type: "inperson", cost: 44 },
-	{ name: "Zoe Campbell", subject: "math", type: "online", cost: 29 },
+	{
+		name: "Olivia Chen",
+		subject: "math",
+		type: "both",
+		cost: 40,
+		rating: 4.7,
+		ratingCount: 23,
+	},
+	{
+		name: "James Wilson",
+		subject: "science",
+		type: "inperson",
+		cost: 50,
+		rating: 4.5,
+		ratingCount: 18,
+	},
+	{
+		name: "Sophia Martinez",
+		subject: "english",
+		type: "online",
+		cost: 28,
+		rating: 4.8,
+		ratingCount: 31,
+	},
+	{
+		name: "Benjamin Lee",
+		subject: "math",
+		type: "inperson",
+		cost: 60,
+		rating: 4.2,
+		ratingCount: 11,
+	},
+	{
+		name: "Isabella Thompson",
+		subject: "science",
+		type: "both",
+		cost: 35,
+		rating: 4.6,
+		ratingCount: 19,
+	},
+	{
+		name: "Lucas Anderson",
+		subject: "english",
+		type: "inperson",
+		cost: 45,
+		rating: 4.3,
+		ratingCount: 14,
+	},
+	{
+		name: "Emma White",
+		subject: "math",
+		type: "online",
+		cost: 32,
+		rating: 4.9,
+		ratingCount: 27,
+	},
+	{
+		name: "Mason Harris",
+		subject: "science",
+		type: "inperson",
+		cost: 55,
+		rating: 4.1,
+		ratingCount: 9,
+	},
+	{
+		name: "Amelia Clark",
+		subject: "english",
+		type: "online",
+		cost: 30,
+		rating: 4.7,
+		ratingCount: 22,
+	},
+	{
+		name: "Henry Lewis",
+		subject: "math",
+		type: "inperson",
+		cost: 65,
+		rating: 4.0,
+		ratingCount: 7,
+	},
+	{
+		name: "Charlotte Walker",
+		subject: "science",
+		type: "online",
+		cost: 38,
+		rating: 4.4,
+		ratingCount: 16,
+	},
+	{
+		name: "Daniel Hall",
+		subject: "english",
+		type: "inperson",
+		cost: 42,
+		rating: 4.3,
+		ratingCount: 13,
+	},
+	{
+		name: "Harper Young",
+		subject: "math",
+		type: "online",
+		cost: 33,
+		rating: 4.8,
+		ratingCount: 24,
+	},
+	{
+		name: "Matthew King",
+		subject: "science",
+		type: "inperson",
+		cost: 58,
+		rating: 4.2,
+		ratingCount: 10,
+	},
+	{
+		name: "Evelyn Scott",
+		subject: "english",
+		type: "online",
+		cost: 29,
+		rating: 4.6,
+		ratingCount: 20,
+	},
+	{
+		name: "Sebastian Adams",
+		subject: "math",
+		type: "inperson",
+		cost: 70,
+		rating: 3.9,
+		ratingCount: 6,
+	},
+	{
+		name: "Abigail Baker",
+		subject: "science",
+		type: "online",
+		cost: 36,
+		rating: 4.5,
+		ratingCount: 17,
+	},
+	{
+		name: "Jack Nelson",
+		subject: "english",
+		type: "inperson",
+		cost: 40,
+		rating: 4.1,
+		ratingCount: 12,
+	},
+	{
+		name: "Ella Carter",
+		subject: "math",
+		type: "online",
+		cost: 31,
+		rating: 4.7,
+		ratingCount: 21,
+	},
+	{
+		name: "David Mitchell",
+		subject: "science",
+		type: "inperson",
+		cost: 62,
+		rating: 4.0,
+		ratingCount: 8,
+	},
+	{
+		name: "Grace Perez",
+		subject: "english",
+		type: "online",
+		cost: 27,
+		rating: 4.9,
+		ratingCount: 29,
+	},
+	{
+		name: "Logan Roberts",
+		subject: "math",
+		type: "inperson",
+		cost: 68,
+		rating: 3.8,
+		ratingCount: 5,
+	},
+	{
+		name: "Lily Turner",
+		subject: "science",
+		type: "online",
+		cost: 34,
+		rating: 4.6,
+		ratingCount: 18,
+	},
+	{
+		name: "Owen Phillips",
+		subject: "english",
+		type: "inperson",
+		cost: 44,
+		rating: 4.2,
+		ratingCount: 15,
+	},
+	{
+		name: "Zoe Campbell",
+		subject: "math",
+		type: "online",
+		cost: 29,
+		rating: 4.8,
+		ratingCount: 26,
+	},
 ];
 
 export const database: Student[] = seedTutors.map((t) => {
@@ -122,8 +300,9 @@ export const database: Student[] = seedTutors.map((t) => {
 		inPerson: isInPerson,
 		online: isOnline,
 		hourlyRate: t.cost,
-		rating: 0,
-		ratingCount: 0,
+		rating: t.rating,
+		ratingCount: t.ratingCount,
+		ratedTutorIds: [],
 	};
 });
 
@@ -221,6 +400,7 @@ async function removeAllRelationsForStudent(currentId: ObjectId) {
 			$pull: {
 				tutorIds: currentId,
 				studentIds: currentId,
+				ratedTutorIds: currentId,
 			},
 		},
 	);
@@ -266,6 +446,7 @@ function normalizeStudentDocument(
 ): Student {
 	const tutorIds = normalizeObjectIdArray(raw.tutorIds);
 	const studentIds = normalizeObjectIdArray(raw.studentIds);
+	const ratedTutorIds = normalizeObjectIdArray(raw.ratedTutorIds);
 
 	return {
 		_id: raw._id,
@@ -289,6 +470,7 @@ function normalizeStudentDocument(
 		hourlyRate: normalizeHourlyRate(raw.hourlyRate),
 		rating: normalizeRating(raw.rating),
 		ratingCount: normalizeRatingCount(raw.ratingCount),
+		ratedTutorIds,
 	};
 }
 
@@ -619,33 +801,94 @@ export async function deleteOne(
 export async function rateTutor(
 	tutorId: string,
 	newScore: number,
-): Promise<Student | null> {
+	raterId: string,
+): Promise<
+	| { status: "ok"; tutor: Student }
+	| {
+			status:
+				| "not-found"
+				| "rater-not-found"
+				| "not-student"
+				| "already-rated";
+	  }
+> {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
 
+	const tutorObjectId = new ObjectId(tutorId);
+	const raterObjectId = new ObjectId(raterId);
+
 	const existingTutor = await getOne(tutorId);
 	if (!existingTutor || !existingTutor.roles.includes("Tutor")) {
-		return null;
+		return { status: "not-found" };
 	}
 
-	const currentRating = normalizeRating(existingTutor.rating);
-	const currentCount = normalizeRatingCount(existingTutor.ratingCount);
-	const nextCount = currentCount + 1;
-	const nextRating = (currentRating * currentCount + newScore) / nextCount;
+	const existingRater = await getOne(raterId);
+	if (!existingRater) {
+		return { status: "rater-not-found" };
+	}
+
+	if (!existingRater.roles.includes("Student")) {
+		return { status: "not-student" };
+	}
+
+	const reserveRating = await studentsCollection.updateOne(
+		{ _id: raterObjectId, ratedTutorIds: { $ne: tutorObjectId } },
+		{ $addToSet: { ratedTutorIds: tutorObjectId } },
+	);
+
+	if (reserveRating.matchedCount === 0) {
+		return { status: "already-rated" };
+	}
 
 	const result = await studentsCollection.findOneAndUpdate(
-		{ _id: new ObjectId(tutorId) },
-		{
-			$set: {
-				rating: nextRating,
-				ratingCount: nextCount,
+		{ _id: tutorObjectId },
+		[
+			{
+				$set: {
+					rating: {
+						$let: {
+							vars: {
+								currentRating: { $ifNull: ["$rating", 0] },
+								currentCount: { $ifNull: ["$ratingCount", 0] },
+							},
+							in: {
+								$divide: [
+									{
+										$add: [
+											{
+												$multiply: [
+													"$$currentRating",
+													"$$currentCount",
+												],
+											},
+											newScore,
+										],
+									},
+									{ $add: ["$$currentCount", 1] },
+								],
+							},
+						},
+					},
+					ratingCount: {
+						$add: [{ $ifNull: ["$ratingCount", 0] }, 1],
+					},
+				},
 			},
-		},
+		],
 		{ returnDocument: "after" },
 	);
 
-	return result.value;
+	if (!result.value) {
+		await studentsCollection.updateOne(
+			{ _id: raterObjectId },
+			{ $pull: { ratedTutorIds: tutorObjectId } },
+		);
+		return { status: "not-found" };
+	}
+
+	return { status: "ok", tutor: result.value };
 }
 
 export async function getByEmail(email: string): Promise<Student | null> {

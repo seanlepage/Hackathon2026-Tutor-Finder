@@ -39,36 +39,57 @@ body {
 	position: fixed;
 	top: 0;
 	width: 100%;
-	background: rgba(244, 252, 251, 0.82);
-	backdrop-filter: blur(14px);
-	color: var(--ink);
+	background-color: #004a99;
+	color: #ffffff;
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
 	padding: 15px 30px;
 	z-index: 1000;
-	border-bottom: 1px solid rgba(36, 60, 76, 0.08);
+	border-bottom: 1px solid rgba(0, 0, 0, 0.12);
 }
 
-.navbar .logo {
-	font-weight: bold;
-	letter-spacing: 0.02em;
+.hidden {
+	display: none !important;
 }
 
-.navbar ul {
-	list-style: none;
+.nav-links {
 	display: flex;
-	gap: 20px;
+	gap: 4px;
 }
 
-.navbar ul li {
-	cursor: pointer;
-	color: var(--muted);
-	transition: color 0.2s ease;
+.nav-links a {
+	color: #ffffff;
+	text-decoration: none;
+	margin: 0 12px;
+	font-weight: bold;
 }
 
-.navbar ul li:hover {
-	color: var(--brand-strong);
+.nav-links a:hover {
+	color: #fdb913;
+}
+
+.nav-auth {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.nav-auth a {
+	color: #ffffff;
+	text-decoration: none;
+	font-weight: bold;
+	font-size: 14px;
+}
+
+.nav-auth a:hover {
+	color: #fdb913;
+}
+
+#userGreeting {
+	color: #fdb913;
+	font-weight: bold;
+	font-size: 14px;
 }
 
 .hero {
@@ -345,10 +366,16 @@ body {
 @media (max-width: 640px) {
 	.navbar {
 		padding: 14px 16px;
+		flex-wrap: wrap;
+		row-gap: 8px;
 	}
 
-	.navbar ul {
-		gap: 12px;
+	.nav-links a {
+		margin: 0 8px;
+	}
+
+	.nav-auth {
+		gap: 10px;
 	}
 
 	.controls {
