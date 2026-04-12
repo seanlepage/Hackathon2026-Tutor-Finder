@@ -1,6 +1,8 @@
 import express from "express";
 import studentRouter from "./router";
 import { initDB } from "./model";
+import eventsRouter from "./events.router";
+import { initEventsDB } from "./events.model";
 
 const app = express();
 const port = 3000;
@@ -15,6 +17,7 @@ app.use(express.static("public"));
  * Indicate the router for the endpoint.
  */
 app.use("/students", studentRouter);
+app.use("/events", eventsRouter);
 
 /**
  * handles undefined endpoint.
@@ -36,6 +39,7 @@ app.use((req, res) => {
 async function startServer() {
 	try {
 		await initDB(); // Wait for MongoDB connection
+		await initEventsDB();
 		console.log(" Database initialized");
 		app.listen(port, () => {
 			//The server (app.listen) does not start until the DB connection is successful.

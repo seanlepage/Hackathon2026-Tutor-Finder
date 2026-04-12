@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Tutoring Site</title>
+		<title>JAC-OFT</title>
 		<link rel="stylesheet" href="./styles.css" />
 		<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 		<script defer src="./main.js"></script>
@@ -25,6 +25,24 @@
 		</header>
 
 		<main>
+			<div class="navbar">
+				<div class="nav-links">
+					<a href="#">Home</a>
+					<a href="find-tutor.html">Find Tutor</a>
+					<!-- Shown only to tutors via main.js -->
+					<a href="create-event.html" id="postSlotLink" class="hidden"
+						>Post a Slot</a
+					>
+				</div>
+				<div class="nav-auth">
+					<!-- Shown when signed out -->
+					<a href="sign-in.html" id="signInLink">Sign In</a>
+					<!-- Shown when signed in -->
+					<span id="userGreeting" class="hidden"></span>
+					<a href="#" id="signOutLink" class="hidden">Sign Out</a>
+				</div>
+			</div>
+
 			<about>
 				<h2>About JAC-OFT</h2>
 				<div class="accent-line"></div>
@@ -35,6 +53,20 @@
 					help, JAC-OFT makes it easy to find the right tutor for you.
 				</p>
 			</about>
+
+			<!-- Events section — populated by main.js -->
+			<section class="events-section">
+				<div class="events-header">
+					<h2>
+						<!-- Title changes based on role in main.js -->
+						<span id="eventsTitle">Available Slots</span>
+					</h2>
+					<p id="eventsSubtitle" class="events-subtitle"></p>
+				</div>
+				<div id="eventsList" class="events-list">
+					<p class="events-loading">Loading...</p>
+				</div>
+			</section>
 		</main>
 	</body>
 </html>

@@ -4,6 +4,12 @@ body {
 	padding-top: 64px;
 }
 
+.hidden {
+	display: none !important;
+}
+
+/* ─── Navbar ─────────────────────────────────────────────────────────────── */
+
 .navbar {
 	position: fixed;
 	top: 0;
@@ -14,36 +20,53 @@ body {
 	justify-content: space-between;
 	align-items: center;
 	width: 100%;
-	background-color: #004a99; /* Keep your dark grey */
-	padding: 15px 20px;
+	background-color: #004a99;
+	padding: 15px 30px;
+	text-align: center;
+	position: relative;
 	box-sizing: border-box;
 }
 
-.navbar > a {
-	color: white;
-	text-decoration: none;
-	font-weight: bold;
-}
-
-.navbar > div {
-	margin-left: auto;
+.nav-links {
 	display: flex;
-	gap: 20px;
+	gap: 4px;
 }
 
 .navbar > div a {
 	color: white;
 	text-decoration: none;
+	margin: 0 12px;
 	font-weight: bold;
 }
 
-about {
-	margin-top: 30px;
-}
-
-.navbar a:hover {
+.nav-links a:hover {
 	color: #fdb913;
 }
+
+.nav-auth {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.nav-auth a {
+	color: white;
+	text-decoration: none;
+	font-weight: bold;
+	font-size: 14px;
+}
+
+.nav-auth a:hover {
+	color: #fdb913;
+}
+
+#userGreeting {
+	color: #fdb913;
+	font-weight: bold;
+	font-size: 14px;
+}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
 
 header {
 	display: flex;
@@ -56,17 +79,12 @@ header {
 	background-size: cover;
 	font-weight: bolder;
 	color: #004a99;
-	background-color: rgba(
-		255,
-		255,
-		255,
-		0.5
-	); /* Semi-transparent white overlay to make background less visible */
+	background-color: rgba(255, 255, 255, 0.5);
 }
+
 header,
 h1,
 h2 {
-	/* or whatever class your title uses */
 	color: #004a99;
 	text-shadow:
 		2px 2px 4px rgba(255, 255, 255, 0.8),
@@ -74,13 +92,21 @@ h2 {
 	font-weight: 800;
 }
 
+/* ─── Main ───────────────────────────────────────────────────────────────── */
+
 main {
 	display: block;
 	padding: 20px;
 }
-/* Container styling */
+
+.content {
+	margin-top: 60px;
+}
+
+/* ─── About ──────────────────────────────────────────────────────────────── */
+
 about {
-	display: block; /* Ensures it behaves like a div */
+	display: block;
 	max-width: 800px;
 	margin: 40px auto;
 	padding: 40px;
@@ -92,27 +118,24 @@ about {
 	text-align: center;
 }
 
-/* Heading styling */
 about h2 {
-	color: #004a99; /* A professional 'Abbott' blue */
+	color: #004a99;
 	font-size: 2rem;
 	margin-bottom: 20px;
 	position: relative;
 	display: inline-block;
 }
 
-/* Subtle underline for the title */
 about h2::after {
 	content: "";
 	display: block;
 	width: 50px;
 	height: 4px;
-	background: #fdb913; /* A gold/yellow accent for contrast */
+	background: #fdb913;
 	margin: 8px auto 0;
 	border-radius: 2px;
 }
 
-/* Paragraph styling */
 about p {
 	color: #444;
 	font-size: 1.1rem;
@@ -120,41 +143,167 @@ about p {
 	margin: 0 auto;
 }
 
-header button {
-	margin-top: 24px;
-	padding: 12px 22px;
-	border: 0;
-	border-radius: 999px;
-	background: linear-gradient(135deg, #004a99, #0066cc);
-	color: #ffffff;
+/* ─── Events Section ─────────────────────────────────────────────────────── */
+
+.events-section {
+	max-width: 900px;
+	margin: 0 auto 60px;
+	padding: 0 20px;
+}
+
+.events-header {
+	margin-bottom: 20px;
+	text-align: center;
+}
+
+.events-header h2 {
+	font-size: 1.8rem;
+	color: #004a99;
+	margin-bottom: 6px;
+}
+
+.events-header h2::after {
+	display: none; /* override the global h2 underline */
+}
+
+.events-subtitle {
+	color: #698696;
+	font-size: 15px;
+	margin: 0;
+}
+
+.events-list {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.events-loading,
+.events-empty {
+	text-align: center;
+	color: #698696;
+	padding: 30px;
+	background: #fff;
+	border-radius: 12px;
+	border: 1px dashed rgba(36, 60, 76, 0.18);
+	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+}
+
+.events-divider {
+	margin: 20px 0 6px;
+}
+
+.events-divider h3 {
 	font-size: 1rem;
+	color: #004a99;
 	font-weight: 700;
-	letter-spacing: 0.02em;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+/* ─── Event Card ─────────────────────────────────────────────────────────── */
+
+.event-card {
+	background: #ffffff;
+	border-radius: 14px;
+	padding: 18px 22px;
+	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
+	border: 1px solid rgba(36, 60, 76, 0.08);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.event-card-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.event-subject {
+	font-size: 1.1rem;
+	font-weight: 700;
+	color: #243c4c;
+}
+
+.event-status {
+	font-size: 12px;
+	font-weight: 700;
+	padding: 4px 10px;
+	border-radius: 999px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.status-available {
+	background: rgba(11, 138, 90, 0.12);
+	color: #0b8a5a;
+	border: 1px solid rgba(11, 138, 90, 0.2);
+}
+
+.status-unavailable {
+	background: rgba(82, 137, 173, 0.12);
+	color: #5289ad;
+	border: 1px solid rgba(82, 137, 173, 0.2);
+}
+
+.status-cancelled {
+	background: rgba(180, 35, 24, 0.1);
+	color: #b42318;
+	border: 1px solid rgba(180, 35, 24, 0.2);
+}
+
+.event-time,
+.event-location {
+	font-size: 14px;
+	color: #698696;
+	margin: 0;
+}
+
+.event-notes {
+	font-size: 14px;
+	color: #444;
+	font-style: italic;
+	margin: 0;
+	padding: 8px 12px;
+	background: #f4fcfb;
+	border-radius: 8px;
+	border-left: 3px solid #5289ad;
+}
+
+.event-actions {
+	display: flex;
+	gap: 10px;
+	margin-top: 4px;
+}
+
+.event-btn {
+	padding: 8px 16px;
+	border: none;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 700;
 	cursor: pointer;
-	box-shadow: 0 10px 18px rgba(0, 74, 153, 0.28);
-	transition:
-		transform 0.2s ease,
-		box-shadow 0.2s ease,
-		background 0.2s ease;
+	transition: filter 0.15s ease;
 }
 
-header button:hover {
-	transform: translateY(-1px);
-	background: linear-gradient(135deg, #0055ad, #0077e6);
-	box-shadow: 0 14px 24px rgba(0, 74, 153, 0.34);
+.event-btn:hover {
+	filter: brightness(0.92);
 }
 
-header button:active {
-	transform: translateY(0);
-	box-shadow: 0 7px 14px rgba(0, 74, 153, 0.25);
+.claim-btn {
+	background: #004a99;
+	color: #fff;
 }
 
-header button:focus-visible {
-	outline: 3px solid rgba(253, 185, 19, 0.65);
-	outline-offset: 3px;
+.cancel-btn {
+	background: rgba(180, 35, 24, 0.1);
+	color: #b42318;
+	border: 1px solid rgba(180, 35, 24, 0.2);
 }
 
-/* Responsive tweak for mobile */
+/* ─── Responsive ─────────────────────────────────────────────────────────── */
+
 @media (max-width: 600px) {
 	about {
 		margin: 20px;
@@ -163,5 +312,17 @@ header button:focus-visible {
 
 	about h2 {
 		font-size: 1.6rem;
+	}
+
+	.navbar {
+		flex-direction: column;
+		gap: 10px;
+		padding: 14px 16px;
+	}
+
+	.event-card-top {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
 	}
 }
