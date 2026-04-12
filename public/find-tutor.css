@@ -260,16 +260,16 @@ body {
 }
 
 @media (max-width: 640px) {
-	.controls {
-		grid-template-columns: 1fr;
-	}
-
 	.navbar {
 		padding: 14px 16px;
 	}
 
 	.navbar ul {
 		gap: 12px;
+	}
+
+	.controls {
+		grid-template-columns: 1fr;
 	}
 
 	.hero {
