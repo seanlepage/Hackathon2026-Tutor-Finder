@@ -1,6 +1,7 @@
 body {
 	margin: 0;
 	font-family: Arial, sans-serif;
+	padding-top: 64px;
 }
 
 .hidden {
@@ -10,6 +11,11 @@ body {
 /* ─── Navbar ─────────────────────────────────────────────────────────────── */
 
 .navbar {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 1000;
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -26,7 +32,7 @@ body {
 	gap: 4px;
 }
 
-.nav-links a {
+.navbar > div a {
 	color: white;
 	text-decoration: none;
 	margin: 0 12px;
