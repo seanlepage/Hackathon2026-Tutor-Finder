@@ -76,7 +76,8 @@ async function loadTutors() {
 			tutors = data.tutors.map((t) => ({
 				name: `${t.firstName} ${t.lastName}`,
 				subject: t.subjects[0] ?? "",
-				type: t.inPerson ? "inperson" : "online",
+				inPerson: Boolean(t.inPerson),
+				online: Boolean(t.online),
 				cost: t.hourlyRate,
 			}));
 		}
