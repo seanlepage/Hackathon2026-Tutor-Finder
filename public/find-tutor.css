@@ -332,24 +332,6 @@ body {
 	border: 1px solid rgba(82, 137, 173, 0.12);
 }
 
-.hire-btn {
-	display: inline-block;
-	margin-top: 12px;
-	padding: 9px 14px;
-	border: 0;
-	border-radius: 999px;
-	background: linear-gradient(135deg, var(--brand), #6f9fbe);
-	color: #f4fcfb;
-	font-size: 13px;
-	font-weight: 700;
-	cursor: pointer;
-	transition: filter 0.2s ease;
-}
-
-.hire-btn:hover {
-	filter: brightness(0.95);
-}
-
 .empty {
 	grid-column: 1 / -1;
 	background: rgba(255, 255, 255, 0.8);

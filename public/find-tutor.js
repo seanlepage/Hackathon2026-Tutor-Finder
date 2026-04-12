@@ -71,7 +71,7 @@ function renderTutors() {
 	let filtered = tutors.filter((tutor) => {
 		const matchesName = tutor.name.toLowerCase().includes(searchValue);
 		const matchesSubject =
-			subjectValue === "all" || tutor.subjects.includes(subjectValue);
+			subjectValue === "all" || tutor.subject === subjectValue;
 		const matchesType =
 			typeValue === "all" ||
 			(typeValue === "online" && tutor.online) ||
@@ -94,12 +94,6 @@ function renderTutors() {
 
 	tutorGrid.innerHTML = filtered
 		.map((tutor) => {
-			const subjectTags = tutor.subjects.map(
-				(subject) => `<span class="tag">${toTitle(subject)}</span>`,
-			);
-			const ratingText =
-				tutor.rating === null ? "New" : tutor.rating.toFixed(1);
-			const encodedTutorName = encodeURIComponent(tutor.name);
 			const availabilityTags = [];
 			if (tutor.inPerson) availabilityTags.push("In-Person");
 			if (tutor.online) availabilityTags.push("Online");
@@ -147,7 +141,7 @@ async function loadTutors() {
 			tutors = data.tutors.map((t) => ({
 				id: t._id,
 				name: `${t.firstName} ${t.lastName}`,
-				subjects: normalizeSubjects(t.subjects),
+				subject: t.subjects[0] ?? "",
 				inPerson: Boolean(t.inPerson),
 				online: Boolean(t.online),
 				cost: t.hourlyRate,
@@ -155,8 +149,8 @@ async function loadTutors() {
 				ratingCount: t.ratingCount ?? 0,
 			}));
 		}
-	} catch (err) {
-		console.error("Failed to load tutors:", err);
+	} catch (error) {
+		console.error("Failed to load tutors:", error);
 	}
 
 	renderTutors();
@@ -173,54 +167,5 @@ filterToggle.addEventListener("click", () => {
 		element.addEventListener("change", renderTutors);
 	},
 );
-
-tutorGrid.addEventListener("click", (event) => {
-	const target = event.target;
-	if (!(target instanceof Element)) {
-		return;
-	}
-
-	const ratingStar = target.closest(".rating-star");
-	if (ratingStar) {
-		const tutorId = ratingStar.getAttribute("data-tutor-id") || "";
-		const score = Number(ratingStar.getAttribute("data-rate-score"));
-
-		if (!tutorId || !Number.isFinite(score)) {
-			return;
-		}
-
-		submitTutorRating(tutorId, score)
-			.then((updatedTutor) => {
-				const nextRating = normalizeRating(updatedTutor.rating);
-				const nextCount = Number(updatedTutor.ratingCount) || 0;
-
-				tutors = tutors.map((tutor) =>
-					tutor.id === tutorId
-						? {
-								...tutor,
-								rating: nextRating,
-								ratingCount: nextCount,
-							}
-						: tutor,
-				);
-
-				renderTutors();
-			})
-			.catch((error) => {
-				console.error("Failed to rate tutor:", error);
-				window.alert("Could not submit rating. Please try again.");
-			});
-
-		return;
-	}
-
-	const hireButton = target.closest(".hire-btn");
-	if (!hireButton) {
-		return;
-	}
-
-	const encodedTutorName = hireButton.getAttribute("data-tutor") || "";
-	window.location.href = `sign-in.html?hire=${encodedTutorName}`;
-});
 
 loadTutors();
