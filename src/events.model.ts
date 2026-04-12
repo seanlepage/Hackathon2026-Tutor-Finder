@@ -110,7 +110,7 @@ function normalizeEvent(raw: Partial<Event>): Event {
  * Uses the same environment variables as the student model,
  * but targets the "events" collection.
  */
-export async function initSchedulerDB(): Promise<void> {
+export async function initEventsDB(): Promise<void> {
 	try {
 		const url = `mongodb://${process.env.MONGO_USER}:${process.env.MONGO_PWD}@${process.env.MONGO_HOST}/`;
 
@@ -119,7 +119,7 @@ export async function initSchedulerDB(): Promise<void> {
 				serverSelectionTimeoutMS: 5000,
 			});
 			await schedulerClient.connect();
-			console.log("Scheduler: Connected to MongoDB");
+			console.log("Events: Connected to MongoDB");
 		}
 
 		const db = schedulerClient.db(process.env.MONGO_DB || "tutors");
@@ -128,7 +128,7 @@ export async function initSchedulerDB(): Promise<void> {
 		const collectionNames = collections.map((col) => col.name);
 
 		if (!collectionNames.includes("events")) {
-			console.log('Scheduler: Creating "events" collection...');
+			console.log('Events: Creating "events" collection...');
 			await db.createCollection("events");
 		}
 
@@ -140,12 +140,12 @@ export async function initSchedulerDB(): Promise<void> {
 		// Index for sorting / filtering by time
 		await eventsCollection.createIndex({ startTime: 1 });
 
-		console.log("Scheduler: Events collection ready");
+		console.log("Events: Collection ready");
 	} catch (err) {
 		if (err instanceof MongoError) {
-			console.error("Scheduler: MongoDB connection failed:", err.message);
+			console.error("Events: MongoDB connection failed:", err.message);
 		} else {
-			console.error("Scheduler: Unexpected error:", err);
+			console.error("Events: Unexpected error:", err);
 		}
 		throw err;
 	}
@@ -159,7 +159,7 @@ export async function initSchedulerDB(): Promise<void> {
 export async function getAllEvents(): Promise<Event[]> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 	return await eventsCollection.find().sort({ startTime: 1 }).toArray();
@@ -171,7 +171,7 @@ export async function getAllEvents(): Promise<Event[]> {
 export async function getEventsByTutor(tutorId: string): Promise<Event[]> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 	return await eventsCollection
@@ -186,7 +186,7 @@ export async function getEventsByTutor(tutorId: string): Promise<Event[]> {
 export async function getEventsByStudent(studentId: string): Promise<Event[]> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 	return await eventsCollection
@@ -201,7 +201,7 @@ export async function getEventsByStudent(studentId: string): Promise<Event[]> {
 export async function getEventById(id: string): Promise<Event | null> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 	return await eventsCollection.findOne({ _id: new ObjectId(id) });
@@ -216,7 +216,7 @@ export async function createEvent(
 ): Promise<Event> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 
@@ -239,7 +239,7 @@ export async function updateEvent(
 ): Promise<Event | null> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 
@@ -269,7 +269,7 @@ export async function updateEventStatus(
 export async function deleteEvent(id: string): Promise<boolean> {
 	if (!eventsCollection) {
 		throw new Error(
-			"Scheduler DB not initialized. Call initSchedulerDB() first.",
+			"Events DB not initialized. Call initEventsDB() first.",
 		);
 	}
 
