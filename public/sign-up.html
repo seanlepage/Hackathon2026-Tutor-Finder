@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Sign Up</title>
+		<link rel="stylesheet" href="sign-up.css" />
+	</head>
+	<body>
+		<div class="page-shell">
+			<header class="topbar">
+				<a class="brand" href="index.html">FindTutor</a>
+				<div class="topbar-actions">
+					<a class="ghost-link" href="index.html">Back Home</a>
+					<a class="ghost-link" href="sign-in.html">Sign In</a>
+				</div>
+			</header>
+
+			<main class="signup-layout">
+				<section class="intro-panel">
+					<h1>Create your account</h1>
+					<p>
+						One form for everyone. Pick your role and we will tailor
+						your profile setup.
+					</p>
+					<ul>
+						<li>
+							Students can find and book the right tutor quickly.
+						</li>
+						<li>Tutors can build profiles and manage sessions.</li>
+						<li>You can always switch or add details later.</li>
+					</ul>
+				</section>
+
+				<section class="form-panel">
+					<form
+						id="signupForm"
+						class="signup-form"
+						action="#"
+						method="post"
+						novalidate
+					>
+						<label for="fullName">Full Name</label>
+						<input
+							id="fullName"
+							name="fullName"
+							type="text"
+							placeholder="Your full name"
+							required
+						/>
+
+						<label for="email">Email</label>
+						<input
+							id="email"
+							name="email"
+							type="email"
+							placeholder="you@email.com"
+							required
+						/>
+
+						<fieldset class="role-picker">
+							<legend>I am a</legend>
+							<label class="role-option" for="roleStudent">
+								<input
+									id="roleStudent"
+									type="checkbox"
+									name="roles"
+									value="student"
+									checked
+								/>
+								<span>Student</span>
+							</label>
+							<label class="role-option" for="roleTutor">
+								<input
+									id="roleTutor"
+									type="checkbox"
+									name="roles"
+									value="tutor"
+								/>
+								<span>Tutor</span>
+							</label>
+						</fieldset>
+
+						<div id="studentFields" class="role-fields">
+							<label for="gradeLevel">Student: Grade Level</label>
+							<input
+								id="gradeLevel"
+								name="gradeLevel"
+								type="text"
+								placeholder="e.g., Grade 10 / College"
+							/>
+
+							<label for="learningGoals"
+								>Student: Learning Goals</label
+							>
+							<textarea
+								id="learningGoals"
+								name="learningGoals"
+								rows="3"
+								placeholder="What do you want help with?"
+							></textarea>
+						</div>
+
+						<div id="tutorFields" class="role-fields hidden">
+							<label for="subjects">Tutoring: Subjects</label>
+							<input
+								id="subjects"
+								name="subjects"
+								type="text"
+								placeholder="Math, Science, English"
+							/>
+
+							<label for="hourlyRate"
+								>Tutoring: Hourly Rate (USD)</label
+							>
+							<input
+								id="hourlyRate"
+								name="hourlyRate"
+								type="number"
+								min="1"
+								step="1"
+								placeholder="40"
+							/>
+						</div>
+
+						<label for="password">Password</label>
+						<input
+							id="password"
+							name="password"
+							type="password"
+							placeholder="Create a password"
+							required
+						/>
+
+						<label for="confirmPassword">Confirm Password</label>
+						<input
+							id="confirmPassword"
+							name="confirmPassword"
+							type="password"
+							placeholder="Confirm your password"
+							required
+						/>
+
+						<p
+							id="formMessage"
+							class="form-message"
+							aria-live="polite"
+						></p>
+						<button type="submit">Create Account</button>
+					</form>
+				</section>
+			</main>
+		</div>
+
+		<script src="sign-up.js"></script>
+	</body>
+</html>
