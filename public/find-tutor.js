@@ -46,10 +46,17 @@ function toTitle(value) {
 
 /** Renders 5 clickable star buttons for a tutor card */
 function renderStars(tutorId, rating, ratingCount) {
-	const displayRating = ratingCount > 0 ? rating.toFixed(1) : "—";
+	const normalizedRating = Number.isFinite(Number(rating))
+		? Number(rating)
+		: 0;
+	const normalizedCount = Number.isFinite(Number(ratingCount))
+		? Number(ratingCount)
+		: 0;
+	const displayRating =
+		normalizedCount > 0 ? normalizedRating.toFixed(1) : "—";
 	const stars = [1, 2, 3, 4, 5]
 		.map((n) => {
-			const active = n <= Math.round(rating) ? "active" : "";
+			const active = n <= Math.round(normalizedRating) ? "active" : "";
 			return `<button class="rating-star ${active}" data-tutor-id="${tutorId}" data-score="${n}">★</button>`;
 		})
 		.join("");
@@ -174,8 +181,8 @@ async function loadTutors() {
 				inPerson: Boolean(t.inPerson),
 				online: Boolean(t.online),
 				cost: t.hourlyRate,
-				rating: t.rating ?? 0,
-				ratingCount: t.ratingCount ?? 0,
+				rating: Number(t.rating ?? 0),
+				ratingCount: Number(t.ratingCount ?? 0),
 			}));
 		}
 	} catch (error) {

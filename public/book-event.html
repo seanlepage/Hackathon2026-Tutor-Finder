@@ -65,21 +65,51 @@
 							"
 						/>
 
-						<label for="startTime">Start Time</label>
+						<label for="startDate">Start Date</label>
 						<input
-							id="startTime"
-							name="startTime"
-							type="datetime-local"
+							id="startDate"
+							name="startDate"
+							type="date"
 							required
 						/>
 
-						<label for="endTime">End Time</label>
+						<label>Start Time</label>
+						<div class="time-picker">
+							<select
+								id="startHour"
+								name="startHour"
+								required
+							></select>
+							<span>:</span>
+							<select
+								id="startMinute"
+								name="startMinute"
+								required
+							></select>
+						</div>
+
+						<label for="endDate">End Date</label>
 						<input
-							id="endTime"
-							name="endTime"
-							type="datetime-local"
+							id="endDate"
+							name="endDate"
+							type="date"
 							required
 						/>
+
+						<label>End Time</label>
+						<div class="time-picker">
+							<select
+								id="endHour"
+								name="endHour"
+								required
+							></select>
+							<span>:</span>
+							<select
+								id="endMinute"
+								name="endMinute"
+								required
+							></select>
+						</div>
 
 						<label>Location</label>
 						<div class="location-picker">

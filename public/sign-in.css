@@ -68,8 +68,10 @@ body {
 
 .signin-layout {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: minmax(0, 1fr);
 	gap: 20px;
+	max-width: 620px;
+	margin: 0 auto;
 }
 
 .panel {
@@ -159,6 +161,20 @@ body {
 .auth-switch {
 	font-size: 14px;
 	color: var(--muted);
+}
+
+.auth-message {
+	min-height: 20px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.auth-message.error {
+	color: #b42318;
+}
+
+.auth-message.ok {
+	color: #0b8a5a;
 }
 
 .auth-switch a {

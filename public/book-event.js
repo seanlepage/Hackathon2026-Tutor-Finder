@@ -55,8 +55,12 @@ document.getElementById("subject").value =
 // ─── Form elements ────────────────────────────────────────────────────────────
 
 const bookEventForm = document.getElementById("bookEventForm");
-const startTimeInput = document.getElementById("startTime");
-const endTimeInput = document.getElementById("endTime");
+const startDateInput = document.getElementById("startDate");
+const startHourInput = document.getElementById("startHour");
+const startMinuteInput = document.getElementById("startMinute");
+const endDateInput = document.getElementById("endDate");
+const endHourInput = document.getElementById("endHour");
+const endMinuteInput = document.getElementById("endMinute");
 const notesInput = document.getElementById("notes");
 const formMessage = document.getElementById("formMessage");
 const submitButton = bookEventForm.querySelector('button[type="submit"]');
@@ -75,29 +79,120 @@ function getSelectedLocation() {
 	);
 }
 
-function toISO(datetimeLocalValue) {
-	return new Date(datetimeLocalValue).toISOString();
+function combineDateAndTime(dateValue, timeValue) {
+	return new Date(`${dateValue}T${timeValue}`);
 }
 
-// ─── Submit ───────────────────────────────────────────────────────────────────
+function getTimeValue(hourValue, minuteValue) {
+	return `${hourValue}:${minuteValue}`;
+}
+
+function populateTimeOptions() {
+	const minuteValues = ["00", "15", "30", "45"];
+
+	for (let h = 0; h < 24; h += 1) {
+		const hh = String(h).padStart(2, "0");
+		startHourInput.add(new Option(hh, hh));
+		endHourInput.add(new Option(hh, hh));
+	}
+
+	for (const mm of minuteValues) {
+		startMinuteInput.add(new Option(mm, mm));
+		endMinuteInput.add(new Option(mm, mm));
+	}
+
+	startHourInput.value = "09";
+	startMinuteInput.value = "00";
+	endHourInput.value = "10";
+	endMinuteInput.value = "00";
+}
+
+populateTimeOptions();
+
+function toDateInputValue(date) {
+	const offsetMs = date.getTimezoneOffset() * 60 * 1000;
+	const local = new Date(date.getTime() - offsetMs);
+	return local.toISOString().slice(0, 10);
+}
+
+function setBookingMinDate() {
+	const now = new Date();
+	const minDate = toDateInputValue(now);
+	startDateInput.min = minDate;
+	endDateInput.min = minDate;
+}
+
+setBookingMinDate();
+
+function syncEndConstraints() {
+	if (!startDateInput.value) {
+		setBookingMinDate();
+		return;
+	}
+
+	endDateInput.min = startDateInput.value;
+
+	if (endDateInput.value && endDateInput.value < startDateInput.value) {
+		endDateInput.value = startDateInput.value;
+	}
+
+	if (endDateInput.value === startDateInput.value) {
+		const startTimeValue = getTimeValue(
+			startHourInput.value,
+			startMinuteInput.value,
+		);
+		const endTimeValue = getTimeValue(
+			endHourInput.value,
+			endMinuteInput.value,
+		);
+
+		if (endTimeValue <= startTimeValue) {
+			const start = combineDateAndTime(
+				startDateInput.value,
+				startTimeValue,
+			);
+			const nextHour = new Date(start.getTime() + 60 * 60 * 1000);
+			const hours = String(nextHour.getHours()).padStart(2, "0");
+			const minutes = String(nextHour.getMinutes()).padStart(2, "0");
+			endHourInput.value = hours;
+			endMinuteInput.value = ["00", "15", "30", "45"].includes(minutes)
+				? minutes
+				: "00";
+		}
+	}
+}
+
+startDateInput.addEventListener("change", syncEndConstraints);
+startHourInput.addEventListener("change", syncEndConstraints);
+startMinuteInput.addEventListener("change", syncEndConstraints);
+endDateInput.addEventListener("change", syncEndConstraints);
+endHourInput.addEventListener("change", syncEndConstraints);
+endMinuteInput.addEventListener("change", syncEndConstraints);
 
 bookEventForm.addEventListener("submit", async (e) => {
 	e.preventDefault();
 
-	const startTimeRaw = startTimeInput.value;
-	const endTimeRaw = endTimeInput.value;
+	const startDateRaw = startDateInput.value;
+	const startClockRaw = getTimeValue(
+		startHourInput.value,
+		startMinuteInput.value,
+	);
+	const endDateRaw = endDateInput.value;
+	const endClockRaw = getTimeValue(endHourInput.value, endMinuteInput.value);
 	const location = getSelectedLocation();
 	const notes = notesInput.value.trim();
 
-	if (!startTimeRaw || !endTimeRaw) {
-		setMessage("Please set both a start and end time.", "error");
+	if (!startDateRaw || !endDateRaw) {
+		setMessage("Please set start and end date/time.", "error");
 		return;
 	}
 
-	const startTime = toISO(startTimeRaw);
-	const endTime = toISO(endTimeRaw);
+	const startTimeDate = combineDateAndTime(startDateRaw, startClockRaw);
+	const endTimeDate = combineDateAndTime(endDateRaw, endClockRaw);
+	const startTime = startTimeDate.toISOString();
+	const endTime = endTimeDate.toISOString();
 
-	if (new Date(endTime) <= new Date(startTime)) {
+	if (endTimeDate <= startTimeDate) {
 		setMessage("End time must be after start time.", "error");
 		return;
 	}
