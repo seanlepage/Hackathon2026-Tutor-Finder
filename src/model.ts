@@ -36,6 +36,8 @@ export interface Student {
 	inPerson: boolean;
 	online: boolean;
 	hourlyRate: number;
+	rating: number;
+	ratingCount: number;
 }
 
 export interface StudentProfile {
@@ -49,6 +51,8 @@ export interface StudentProfile {
 	inPerson: boolean;
 	online: boolean;
 	hourlyRate: number;
+	rating: number;
+	ratingCount: number;
 }
 
 export interface StudentDetails extends Student {
@@ -118,6 +122,8 @@ export const database: Student[] = seedTutors.map((t) => {
 		inPerson: isInPerson,
 		online: isOnline,
 		hourlyRate: t.cost,
+		rating: 0,
+		ratingCount: 0,
 	};
 });
 
@@ -234,6 +240,8 @@ function toProfile(student: Student): StudentProfile {
 		inPerson: normalized.inPerson,
 		online: normalized.online,
 		hourlyRate: normalized.hourlyRate,
+		rating: normalized.rating,
+		ratingCount: normalized.ratingCount,
 	};
 }
 
@@ -279,6 +287,8 @@ function normalizeStudentDocument(
 		inPerson: normalizeBoolean(raw.inPerson),
 		online: normalizeBoolean(raw.online),
 		hourlyRate: normalizeHourlyRate(raw.hourlyRate),
+		rating: normalizeRating(raw.rating),
+		ratingCount: normalizeRatingCount(raw.ratingCount),
 	};
 }
 
@@ -299,6 +309,22 @@ function normalizeBoolean(value: unknown): boolean {
 
 function normalizeHourlyRate(value: unknown): number {
 	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
+		return 0;
+	}
+
+	return value;
+}
+
+function normalizeRating(value: unknown): number {
+	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
+		return 0;
+	}
+
+	return value;
+}
+
+function normalizeRatingCount(value: unknown): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
 		return 0;
 	}
 
@@ -588,4 +614,36 @@ export async function deleteOne(
 	}
 
 	return deleteResult;
+}
+
+export async function rateTutor(
+	tutorId: string,
+	newScore: number,
+): Promise<Student | null> {
+	if (!studentsCollection) {
+		throw new Error("Database not initialized. Call initDB() first.");
+	}
+
+	const existingTutor = await getOne(tutorId);
+	if (!existingTutor || !existingTutor.roles.includes("Tutor")) {
+		return null;
+	}
+
+	const currentRating = normalizeRating(existingTutor.rating);
+	const currentCount = normalizeRatingCount(existingTutor.ratingCount);
+	const nextCount = currentCount + 1;
+	const nextRating = (currentRating * currentCount + newScore) / nextCount;
+
+	const result = await studentsCollection.findOneAndUpdate(
+		{ _id: new ObjectId(tutorId) },
+		{
+			$set: {
+				rating: nextRating,
+				ratingCount: nextCount,
+			},
+		},
+		{ returnDocument: "after" },
+	);
+
+	return result.value;
 }

@@ -12,6 +12,7 @@ import {
 	deleteOne,
 	resetSeedData,
 	getAllTutorsDetailed,
+	rateTutor,
 } from "./model";
 import { ObjectId } from "mongodb";
 
@@ -140,7 +141,8 @@ function validateStudentBody(
 		"subjects" in body &&
 		(!Array.isArray(body.subjects) ||
 			!body.subjects.every(
-				(subject) => typeof subject === "string" && subject.trim().length > 0,
+				(subject) =>
+					typeof subject === "string" && subject.trim().length > 0,
 			))
 	) {
 		return {
@@ -278,6 +280,12 @@ export const createStudent = async (req: Request, res: Response) => {
 			inPerson: newStudent.inPerson as boolean,
 			online: newStudent.online as boolean,
 			hourlyRate: newStudent.hourlyRate as number,
+			rating:
+				typeof newStudent.rating === "number" ? newStudent.rating : 0,
+			ratingCount:
+				typeof newStudent.ratingCount === "number"
+					? newStudent.ratingCount
+					: 0,
 		});
 
 		res.status(201).json({
@@ -353,8 +361,8 @@ export const updateStudent = async (req: Request, res: Response) => {
 		}
 
 		if ("subjects" in updatedData) {
-			payload.subjects = (updatedData.subjects as string[]).map((subject) =>
-				subject.trim(),
+			payload.subjects = (updatedData.subjects as string[]).map(
+				(subject) => subject.trim(),
 			);
 		}
 
@@ -368,6 +376,14 @@ export const updateStudent = async (req: Request, res: Response) => {
 
 		if ("hourlyRate" in updatedData) {
 			payload.hourlyRate = updatedData.hourlyRate as number;
+		}
+
+		if ("rating" in updatedData) {
+			payload.rating = updatedData.rating as number;
+		}
+
+		if ("ratingCount" in updatedData) {
+			payload.ratingCount = updatedData.ratingCount as number;
 		}
 
 		const updatedStudent = await updateOneStudent(studentId, payload);
@@ -448,6 +464,47 @@ export const getAllTutors = async (req: Request, res: Response) => {
 		res.status(200).json({ success: true, tutors });
 	} catch (error) {
 		res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+export const rateTutorById = async (req: Request, res: Response) => {
+	const tutorId = req.params.id;
+	const newScore = req.body?.score;
+
+	if (!ObjectId.isValid(tutorId)) {
+		return res.status(400).json({
+			success: false,
+			message: "Invalid tutor ID format",
+		});
+	}
+
+	if (typeof newScore !== "number" || Number.isNaN(newScore)) {
+		return res.status(400).json({
+			success: false,
+			message: "score must be a number",
+		});
+	}
+
+	try {
+		const updatedTutor = await rateTutor(tutorId, newScore);
+
+		if (!updatedTutor) {
+			return res.status(404).json({
+				success: false,
+				message: "Tutor not found",
+			});
+		}
+
+		return res.status(200).json({
+			success: true,
+			tutor: updatedTutor,
+		});
+	} catch (error) {
+		console.error("Error rating tutor:", error);
+		return res.status(500).json({
 			success: false,
 			message: "Internal server error",
 		});

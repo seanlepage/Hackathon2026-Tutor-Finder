@@ -6,6 +6,7 @@ import {
 	getAllTutors,
 	getOneStudent,
 	seedStudents,
+	rateTutorById,
 	updateStudent,
 } from "./controller";
 
@@ -17,6 +18,8 @@ studentRouter.get("/tutors", getAllTutors);
 
 studentRouter.get("/:id", getOneStudent);
 
+studentRouter.post("/tutors/:id/rate", rateTutorById);
+
 studentRouter.post("/", createStudent);
 
 studentRouter.post("/seed", seedStudents);
@@ -24,7 +27,5 @@ studentRouter.post("/seed", seedStudents);
 studentRouter.put("/:id", updateStudent);
 
 studentRouter.delete("/:id", deleteStudent);
-
-studentRouter.get("/tutors", getAllTutors);
 
 export default studentRouter;
