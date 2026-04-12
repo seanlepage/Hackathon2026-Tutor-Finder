@@ -1,10 +1,13 @@
 import { Router } from "express";
 import {
 	createStudent,
+	createTutor,
 	deleteStudent,
 	getAllStudents,
+	getAllTutors,
 	getOneStudent,
 	seedStudents,
+	rateTutorById,
 	updateStudent,
 } from "./controller";
 
@@ -12,7 +15,13 @@ const studentRouter: Router = Router();
 
 studentRouter.get("/", getAllStudents); // Get all students
 
+studentRouter.get("/tutors", getAllTutors);
+
+studentRouter.post("/tutors", createTutor);
+
 studentRouter.get("/:id", getOneStudent);
+
+studentRouter.post("/tutors/:id/rate", rateTutorById);
 
 studentRouter.post("/", createStudent);
 

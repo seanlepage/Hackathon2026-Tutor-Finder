@@ -8,9 +8,13 @@ import {
 	getAllDetailed,
 	getOneDetailed,
 	addOne,
+	Role,
+	Student,
 	updateOneStudent,
 	deleteOne,
 	resetSeedData,
+	getAllTutorsDetailed,
+	rateTutor,
 } from "./model";
 import { ObjectId } from "mongodb";
 
@@ -46,13 +50,118 @@ function validateRoles(value: unknown): value is ("Tutor" | "Student")[] {
 	);
 }
 
+type AccountKind = "Student" | "Tutor";
+
+function getRequestedRoles(
+	body: Record<string, unknown>,
+	fallbackRole: Role,
+): Role[] {
+	if (!validateRoles(body.roles)) {
+		return [fallbackRole];
+	}
+
+	return [...new Set(body.roles)] as Role[];
+}
+
+function validateTutorFields(body: Record<string, unknown>): {
+	isValid: boolean;
+	message?: string;
+} {
+	const requiredTutorFields = [
+		"subjects",
+		"inPerson",
+		"online",
+		"hourlyRate",
+	];
+
+	for (const field of requiredTutorFields) {
+		if (!(field in body)) {
+			return {
+				isValid: false,
+				message: `Missing required field: ${field}`,
+			};
+		}
+	}
+
+	return { isValid: true };
+}
+
+function validateAccountBody(
+	body: Record<string, unknown>,
+	isPartial: boolean,
+	accountKind: AccountKind,
+	requestedRoles?: Role[],
+): { isValid: boolean; message?: string } {
+	const baseValidation = validateStudentBody(body, isPartial);
+	if (!baseValidation.isValid) {
+		return baseValidation;
+	}
+
+	const shouldRequireTutorFields =
+		!isPartial &&
+		(accountKind === "Tutor" ||
+			Boolean(requestedRoles && requestedRoles.includes("Tutor")));
+
+	if (shouldRequireTutorFields) {
+		const tutorValidation = validateTutorFields(body);
+		if (!tutorValidation.isValid) {
+			return tutorValidation;
+		}
+	}
+
+	return { isValid: true };
+}
+
+function buildAccountPayload(
+	body: Record<string, unknown>,
+	roles: Role[],
+): Student {
+	const tutorIds = parseObjectIdArray(body.tutorIds) ?? [];
+	const studentIds = parseObjectIdArray(body.studentIds) ?? [];
+	const subjects = Array.isArray(body.subjects)
+		? body.subjects
+				.filter(
+					(subject): subject is string => typeof subject === "string",
+				)
+				.map((subject) => subject.trim())
+				.filter((subject) => subject.length > 0)
+		: [];
+
+	return {
+		roles,
+		firstName: (body.firstName as string).trim(),
+		lastName: (body.lastName as string).trim(),
+		email: (body.email as string).trim().toLowerCase(),
+		passwordHash: (body.passwordHash as string).trim(),
+		program: (body.program as string).trim(),
+		tutorIds,
+		studentIds,
+		subjects,
+		inPerson: typeof body.inPerson === "boolean" ? body.inPerson : false,
+		online: typeof body.online === "boolean" ? body.online : false,
+		hourlyRate:
+			typeof body.hourlyRate === "number" &&
+			!Number.isNaN(body.hourlyRate)
+				? body.hourlyRate
+				: 0,
+		rating:
+			typeof body.rating === "number" && !Number.isNaN(body.rating)
+				? body.rating
+				: 0,
+		ratingCount:
+			typeof body.ratingCount === "number" &&
+			Number.isInteger(body.ratingCount)
+				? body.ratingCount
+				: 0,
+	};
+}
+
 function validateStudentBody(
 	body: Record<string, unknown>,
 	isPartial: boolean,
 ): { isValid: boolean; message?: string } {
 	if (!isPartial) {
 		const requiredFields = [
-			"roles",
 			"firstName",
 			"lastName",
 			"email",
@@ -131,6 +240,46 @@ function validateStudentBody(
 		};
 	}
 
+	if (
+		"subjects" in body &&
+		(!Array.isArray(body.subjects) ||
+			!body.subjects.every(
+				(subject) =>
+					typeof subject === "string" && subject.trim().length > 0,
+			))
+	) {
+		return {
+			isValid: false,
+			message: "subjects must be an array of non-empty strings",
+		};
+	}
+
+	if ("inPerson" in body && typeof body.inPerson !== "boolean") {
+		return {
+			isValid: false,
+			message: "inPerson must be a boolean",
+		};
+	}
+
+	if ("online" in body && typeof body.online !== "boolean") {
+		return {
+			isValid: false,
+			message: "online must be a boolean",
+		};
+	}
+
+	if (
+		"hourlyRate" in body &&
+		(typeof body.hourlyRate !== "number" ||
+			Number.isNaN(body.hourlyRate) ||
+			body.hourlyRate < 0)
+	) {
+		return {
+			isValid: false,
+			message: "hourlyRate must be a non-negative number",
+		};
+	}
+
 	return { isValid: true };
 }
 
@@ -200,13 +349,19 @@ export const getOneStudent = async (req: Request, res: Response) => {
 };
 
 /**
- * POST /students - Adds a new student to the database.
+ * POST /students - Adds a new student account to the database.
  */
 export const createStudent = async (req: Request, res: Response) => {
-	console.log(`Adding a new student `);
+	console.log(`Adding a new student account `);
 	try {
 		const newStudent = req.body as Record<string, unknown>;
-		const validation = validateStudentBody(newStudent, false);
+		const requestedRoles = getRequestedRoles(newStudent, "Student");
+		const validation = validateAccountBody(
+			newStudent,
+			false,
+			"Student",
+			requestedRoles,
+		);
 
 		if (!validation.isValid) {
 			res.status(400).json({
@@ -216,19 +371,9 @@ export const createStudent = async (req: Request, res: Response) => {
 			return;
 		}
 
-		const tutorIds = parseObjectIdArray(newStudent.tutorIds) ?? [];
-		const studentIds = parseObjectIdArray(newStudent.studentIds) ?? [];
-
-		const result = await addOne({
-			roles: [...new Set(newStudent.roles as ("Tutor" | "Student")[])],
-			firstName: (newStudent.firstName as string).trim(),
-			lastName: (newStudent.lastName as string).trim(),
-			email: (newStudent.email as string).trim().toLowerCase(),
-			passwordHash: (newStudent.passwordHash as string).trim(),
-			program: (newStudent.program as string).trim(),
-			tutorIds,
-			studentIds,
-		});
+		const result = await addOne(
+			buildAccountPayload(newStudent, requestedRoles),
+		);
 
 		res.status(201).json({
 			success: true,
@@ -236,6 +381,38 @@ export const createStudent = async (req: Request, res: Response) => {
 		});
 	} catch (error) {
 		console.error("Error adding student:", error);
+		res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+/**
+ * POST /tutors - Adds a new tutor account to the database.
+ */
+export const createTutor = async (req: Request, res: Response) => {
+	console.log(`Adding a new tutor account `);
+	try {
+		const newTutor = req.body as Record<string, unknown>;
+		const validation = validateAccountBody(newTutor, false, "Tutor");
+
+		if (!validation.isValid) {
+			res.status(400).json({
+				success: false,
+				message: validation.message,
+			});
+			return;
+		}
+
+		const result = await addOne(buildAccountPayload(newTutor, ["Tutor"]));
+
+		res.status(201).json({
+			success: true,
+			tutor: result,
+		});
+	} catch (error) {
+		console.error("Error adding tutor:", error);
 		res.status(500).json({
 			success: false,
 			message: "Internal server error",
@@ -300,6 +477,32 @@ export const updateStudent = async (req: Request, res: Response) => {
 		if ("studentIds" in updatedData) {
 			payload.studentIds =
 				parseObjectIdArray(updatedData.studentIds) ?? [];
+		}
+
+		if ("subjects" in updatedData) {
+			payload.subjects = (updatedData.subjects as string[]).map(
+				(subject) => subject.trim(),
+			);
+		}
+
+		if ("inPerson" in updatedData) {
+			payload.inPerson = updatedData.inPerson as boolean;
+		}
+
+		if ("online" in updatedData) {
+			payload.online = updatedData.online as boolean;
+		}
+
+		if ("hourlyRate" in updatedData) {
+			payload.hourlyRate = updatedData.hourlyRate as number;
+		}
+
+		if ("rating" in updatedData) {
+			payload.rating = updatedData.rating as number;
+		}
+
+		if ("ratingCount" in updatedData) {
+			payload.ratingCount = updatedData.ratingCount as number;
 		}
 
 		const updatedStudent = await updateOneStudent(studentId, payload);
@@ -367,6 +570,59 @@ export const seedStudents = async (req: Request, res: Response) => {
 		});
 	} catch (error) {
 		console.error("Error reseeding students:", error);
+		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+export const getAllTutors = async (req: Request, res: Response) => {
+	try {
+		const tutors = await getAllTutorsDetailed();
+		res.status(200).json({ success: true, tutors });
+	} catch (error) {
+		res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
+export const rateTutorById = async (req: Request, res: Response) => {
+	const tutorId = req.params.id;
+	const newScore = req.body?.score;
+
+	if (!ObjectId.isValid(tutorId)) {
+		return res.status(400).json({
+			success: false,
+			message: "Invalid tutor ID format",
+		});
+	}
+
+	if (typeof newScore !== "number" || Number.isNaN(newScore)) {
+		return res.status(400).json({
+			success: false,
+			message: "score must be a number",
+		});
+	}
+
+	try {
+		const updatedTutor = await rateTutor(tutorId, newScore);
+
+		if (!updatedTutor) {
+			return res.status(404).json({
+				success: false,
+				message: "Tutor not found",
+			});
+		}
+
+		return res.status(200).json({
+			success: true,
+			tutor: updatedTutor,
+		});
+	} catch (error) {
+		console.error("Error rating tutor:", error);
 		return res.status(500).json({
 			success: false,
 			message: "Internal server error",
