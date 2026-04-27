@@ -58,9 +58,8 @@ const bookEventForm = document.getElementById("bookEventForm");
 const startDateInput = document.getElementById("startDate");
 const startHourInput = document.getElementById("startHour");
 const startMinuteInput = document.getElementById("startMinute");
-const endDateInput = document.getElementById("endDate");
-const endHourInput = document.getElementById("endHour");
-const endMinuteInput = document.getElementById("endMinute");
+const sessionLengthInput = document.getElementById("sessionLength");
+const sessionEndNotice = document.getElementById("sessionEndNotice");
 const notesInput = document.getElementById("notes");
 const formMessage = document.getElementById("formMessage");
 const submitButton = bookEventForm.querySelector('button[type="submit"]');
@@ -93,18 +92,14 @@ function populateTimeOptions() {
 	for (let h = 0; h < 24; h += 1) {
 		const hh = String(h).padStart(2, "0");
 		startHourInput.add(new Option(hh, hh));
-		endHourInput.add(new Option(hh, hh));
 	}
 
 	for (const mm of minuteValues) {
 		startMinuteInput.add(new Option(mm, mm));
-		endMinuteInput.add(new Option(mm, mm));
 	}
 
 	startHourInput.value = "09";
 	startMinuteInput.value = "00";
-	endHourInput.value = "10";
-	endMinuteInput.value = "00";
 }
 
 populateTimeOptions();
@@ -119,55 +114,66 @@ function setBookingMinDate() {
 	const now = new Date();
 	const minDate = toDateInputValue(now);
 	startDateInput.min = minDate;
-	endDateInput.min = minDate;
 }
 
 setBookingMinDate();
 
-function syncEndConstraints() {
+function formatSessionEndNotice(start, end) {
+	const startLabel = start.toLocaleString(undefined, {
+		month: "short",
+		day: "2-digit",
+		hour: "numeric",
+		minute: "2-digit",
+	});
+
+	const endLabel = end.toLocaleString(undefined, {
+		month: "short",
+		day: "2-digit",
+		hour: "numeric",
+		minute: "2-digit",
+	});
+
+	return `Session starts ${startLabel} and ends ${endLabel}.`;
+}
+
+function getComputedSessionWindow() {
 	if (!startDateInput.value) {
+		return null;
+	}
+
+	const sessionLengthMinutes = Number(sessionLengthInput.value || "60");
+	const startTimeValue = getTimeValue(
+		startHourInput.value,
+		startMinuteInput.value,
+	);
+	const start = combineDateAndTime(startDateInput.value, startTimeValue);
+	const end = new Date(start.getTime() + sessionLengthMinutes * 60 * 1000);
+
+	return { start, end };
+}
+
+function syncEndFromStartAndLength() {
+	const sessionWindow = getComputedSessionWindow();
+
+	if (!sessionWindow) {
 		setBookingMinDate();
+		sessionEndNotice.textContent =
+			"Select a start date and time to see when your session will end.";
 		return;
 	}
 
-	endDateInput.min = startDateInput.value;
-
-	if (endDateInput.value && endDateInput.value < startDateInput.value) {
-		endDateInput.value = startDateInput.value;
-	}
-
-	if (endDateInput.value === startDateInput.value) {
-		const startTimeValue = getTimeValue(
-			startHourInput.value,
-			startMinuteInput.value,
-		);
-		const endTimeValue = getTimeValue(
-			endHourInput.value,
-			endMinuteInput.value,
-		);
-
-		if (endTimeValue <= startTimeValue) {
-			const start = combineDateAndTime(
-				startDateInput.value,
-				startTimeValue,
-			);
-			const nextHour = new Date(start.getTime() + 60 * 60 * 1000);
-			const hours = String(nextHour.getHours()).padStart(2, "0");
-			const minutes = String(nextHour.getMinutes()).padStart(2, "0");
-			endHourInput.value = hours;
-			endMinuteInput.value = ["00", "15", "30", "45"].includes(minutes)
-				? minutes
-				: "00";
-		}
-	}
+	sessionEndNotice.textContent = formatSessionEndNotice(
+		sessionWindow.start,
+		sessionWindow.end,
+	);
 }
 
-startDateInput.addEventListener("change", syncEndConstraints);
-startHourInput.addEventListener("change", syncEndConstraints);
-startMinuteInput.addEventListener("change", syncEndConstraints);
-endDateInput.addEventListener("change", syncEndConstraints);
-endHourInput.addEventListener("change", syncEndConstraints);
-endMinuteInput.addEventListener("change", syncEndConstraints);
+startDateInput.addEventListener("change", syncEndFromStartAndLength);
+startHourInput.addEventListener("change", syncEndFromStartAndLength);
+startMinuteInput.addEventListener("change", syncEndFromStartAndLength);
+sessionLengthInput.addEventListener("change", syncEndFromStartAndLength);
+
+syncEndFromStartAndLength();
 
 bookEventForm.addEventListener("submit", async (e) => {
 	e.preventDefault();
@@ -177,18 +183,17 @@ bookEventForm.addEventListener("submit", async (e) => {
 		startHourInput.value,
 		startMinuteInput.value,
 	);
-	const endDateRaw = endDateInput.value;
-	const endClockRaw = getTimeValue(endHourInput.value, endMinuteInput.value);
+	const sessionWindow = getComputedSessionWindow();
 	const location = getSelectedLocation();
 	const notes = notesInput.value.trim();
 
-	if (!startDateRaw || !endDateRaw) {
-		setMessage("Please set start and end date/time.", "error");
+	if (!startDateRaw || !sessionWindow) {
+		setMessage("Please set start date/time.", "error");
 		return;
 	}
 
 	const startTimeDate = combineDateAndTime(startDateRaw, startClockRaw);
-	const endTimeDate = combineDateAndTime(endDateRaw, endClockRaw);
+	const endTimeDate = sessionWindow.end;
 	const startTime = startTimeDate.toISOString();
 	const endTime = endTimeDate.toISOString();
 
@@ -221,8 +226,12 @@ bookEventForm.addEventListener("submit", async (e) => {
 			throw new Error(data.message || "Booking failed.");
 		}
 
-		setMessage("Session booked successfully!", "ok");
+		setMessage(
+			"Booking request sent. Status is pending until the tutor accepts.",
+			"ok",
+		);
 		bookEventForm.reset();
+		syncEndFromStartAndLength();
 
 		setTimeout(() => {
 			window.location.href = "index.html";

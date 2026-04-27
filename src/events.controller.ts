@@ -9,6 +9,7 @@ import {
 	createEvent,
 	bookEvent,
 	claimEvent,
+	acceptEvent,
 	cancelEvent,
 	updateEvent,
 	deleteEvent,
@@ -198,7 +199,7 @@ export const getEvent = async (req: Request, res: Response) => {
  *    → status: "available", studentId: null
  *
  * 2. Student books directly with a tutor — studentId present in body.
- *    → status: "unavailable", studentId set immediately
+ *    → status: "pending", studentId set immediately
  */
 export const createEventHandler = async (req: Request, res: Response) => {
 	const body = req.body as Record<string, unknown>;
@@ -251,6 +252,46 @@ export const createEventHandler = async (req: Request, res: Response) => {
 };
 
 /**
+ * POST /events/:id/accept
+ * Tutor accepts an existing pending direct booking request.
+ */
+export const acceptEventHandler = async (req: Request, res: Response) => {
+	const { id } = req.params;
+	const { tutorId } = req.body;
+
+	if (!ObjectId.isValid(id)) {
+		return res
+			.status(400)
+			.json({ success: false, message: "Invalid event ID format" });
+	}
+
+	if (!tutorId || !ObjectId.isValid(tutorId)) {
+		return res.status(400).json({
+			success: false,
+			message: "tutorId must be a valid ObjectId",
+		});
+	}
+
+	try {
+		const event = await acceptEvent(id, tutorId);
+		if (!event) {
+			return res.status(409).json({
+				success: false,
+				message:
+					"Booking is no longer pending or does not belong to this tutor",
+			});
+		}
+
+		return res.status(200).json({ success: true, event });
+	} catch (error) {
+		console.error("Error accepting event:", error);
+		return res
+			.status(500)
+			.json({ success: false, message: "Internal server error" });
+	}
+};
+
+/**
  * POST /events/:id/claim
  * Student claims an existing available slot.
  */
@@ -265,23 +306,19 @@ export const claimEventHandler = async (req: Request, res: Response) => {
 	}
 
 	if (!studentId || !ObjectId.isValid(studentId)) {
-		return res
-			.status(400)
-			.json({
-				success: false,
-				message: "studentId must be a valid ObjectId",
-			});
+		return res.status(400).json({
+			success: false,
+			message: "studentId must be a valid ObjectId",
+		});
 	}
 
 	try {
 		const event = await claimEvent(id, studentId);
 		if (!event) {
-			return res
-				.status(409)
-				.json({
-					success: false,
-					message: "Slot is no longer available",
-				});
+			return res.status(409).json({
+				success: false,
+				message: "Slot is no longer available",
+			});
 		}
 		return res.status(200).json({ success: true, event });
 	} catch (error) {
@@ -343,12 +380,10 @@ export const updateEventHandler = async (req: Request, res: Response) => {
 	try {
 		const updated = await updateEvent(id, body);
 		if (!updated) {
-			return res
-				.status(404)
-				.json({
-					success: false,
-					message: "Event not found or already claimed",
-				});
+			return res.status(404).json({
+				success: false,
+				message: "Event not found or already claimed",
+			});
 		}
 		return res.status(200).json({ success: true, event: updated });
 	} catch (error) {

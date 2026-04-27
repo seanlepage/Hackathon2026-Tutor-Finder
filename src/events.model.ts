@@ -11,10 +11,11 @@ let schedulerClient: MongoClient;
 
 /**
  * available   — tutor posted the slot, open for students to claim
+ * pending     — student requested a direct booking, waiting for tutor confirmation
  * unavailable — a student has booked or claimed the slot
  * cancelled   — tutor cancelled the slot
  */
-export type EventStatus = "available" | "unavailable" | "cancelled";
+export type EventStatus = "available" | "pending" | "unavailable" | "cancelled";
 export type EventLocation = "online" | "inperson";
 
 export interface Event {
@@ -33,7 +34,8 @@ export interface Event {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function normalizeStatus(value: unknown): EventStatus {
-	if (value === "unavailable" || value === "cancelled") return value;
+	if (value === "pending" || value === "unavailable" || value === "cancelled")
+		return value;
 	return "available";
 }
 
@@ -168,7 +170,7 @@ export async function createEvent(
 
 /**
  * Student books a session directly with a tutor.
- * Creates the event as "unavailable" with the studentId already set.
+ * Creates the event as "pending" with the studentId already set.
  */
 export async function bookEvent(
 	data: Omit<Event, "_id" | "createdAt" | "status">,
@@ -177,7 +179,7 @@ export async function bookEvent(
 
 	const newEvent: Event = normalizeEvent({
 		...data,
-		status: "unavailable",
+		status: "pending",
 		createdAt: new Date().toISOString(),
 	});
 
@@ -200,6 +202,32 @@ export async function claimEvent(
 		{
 			$set: {
 				studentId: new ObjectId(studentId),
+				status: "unavailable",
+			},
+		},
+		{ returnDocument: "after" },
+	);
+
+	return result.value ?? null;
+}
+
+/**
+ * Tutor accepts a pending direct booking request.
+ */
+export async function acceptEvent(
+	eventId: string,
+	tutorId: string,
+): Promise<Event | null> {
+	if (!eventsCollection) throw new Error("Events DB not initialized.");
+
+	const result = await eventsCollection.findOneAndUpdate(
+		{
+			_id: new ObjectId(eventId),
+			tutorId: new ObjectId(tutorId),
+			status: "pending",
+		},
+		{
+			$set: {
 				status: "unavailable",
 			},
 		},

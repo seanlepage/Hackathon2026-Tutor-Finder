@@ -154,15 +154,14 @@ async function loadEvents() {
 		let showCancel = false;
 
 		if (isTutor) {
-			// Tutors see their own slots and can cancel them
+			// Tutors see only their posted (open) slots.
 			url = `/events?tutorId=${signedInUser._id}`;
 			eventsTitle.textContent = "My Availability Slots";
 			eventsSubtitle.textContent =
 				"Manage the slots you've posted for students.";
 			showCancel = true;
 		} else if (isStudent) {
-			// Students see available slots and can claim them,
-			// plus their already-claimed slots
+			// Students see posted open slots and can claim them.
 			eventsTitle.textContent = "Available Slots";
 			eventsSubtitle.textContent =
 				"Browse open tutoring slots and claim one that works for you.";
@@ -183,32 +182,22 @@ async function loadEvents() {
 					: "No slots available right now. Check back soon!",
 			);
 		} else {
-			eventsList.innerHTML = data.events
+			const postedEvents = isTutor
+				? data.events.filter((event) => event.status === "available")
+				: data.events;
+
+			if (postedEvents.length === 0) {
+				renderEmpty(
+					'You have no open posted slots right now. Click "Post a Slot" above to create one.',
+				);
+				return;
+			}
+
+			eventsList.innerHTML = postedEvents
 				.map((event) =>
 					renderEventCard(event, { showClaim, showCancel }),
 				)
 				.join("");
-		}
-
-		// If student, also load their claimed slots below
-		if (isStudent) {
-			const claimedRes = await fetch(
-				`/events?studentId=${signedInUser._id}`,
-			);
-			const claimedData = await claimedRes.json();
-
-			if (claimedData.success && claimedData.events.length > 0) {
-				const divider = `
-					<div class="events-divider">
-						<h3>My Booked Slots</h3>
-					</div>
-				`;
-				eventsList.innerHTML +=
-					divider +
-					claimedData.events
-						.map((event) => renderEventCard(event))
-						.join("");
-			}
 		}
 	} catch (err) {
 		eventsList.innerHTML = `<p class="events-empty">Failed to load events. Is the server running?</p>`;

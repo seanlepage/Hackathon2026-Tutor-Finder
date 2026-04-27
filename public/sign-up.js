@@ -208,14 +208,19 @@ signupForm.addEventListener("submit", async (event) => {
 			throw new Error(data.message || "Account creation failed.");
 		}
 
+		const account = data.student || data.tutor;
+		if (!account) {
+			throw new Error(
+				"Account was created, but sign-in data is missing.",
+			);
+		}
+
+		localStorage.setItem("signedInUser", JSON.stringify(account));
+
 		setFormMessage(
-			"Account created successfully. You can sign in now.",
+			`Welcome ${account.firstName}. Your account is ready.`,
 			"ok",
 		);
-		signupForm.reset();
-		roleStudent.checked = !roleTutor.checked;
-		roleTutor.checked = false;
-		applyRoles();
 		window.location.href = "index.html";
 	} catch (error) {
 		setFormMessage(error.message || "Could not create account.", "error");

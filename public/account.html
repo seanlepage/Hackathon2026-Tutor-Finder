@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>My Account</title>
+		<link rel="stylesheet" href="account.css" />
+	</head>
+	<body>
+		<div class="page-shell">
+			<header class="topbar">
+				<a class="brand" href="index.html">FindTutor</a>
+				<div class="topbar-actions">
+					<a class="ghost-link" href="index.html">Back Home</a>
+					<a class="ghost-link" href="#" id="signOutLink">Sign Out</a>
+				</div>
+			</header>
+
+			<main id="accountMain" class="account-layout">
+				<section class="summary-panel">
+					<h1 id="accountHeading">My Appointments</h1>
+					<p id="accountSubtitle"></p>
+				</section>
+
+				<section class="list-panel">
+					<h2>My Tutoring Appointments</h2>
+					<p class="section-note">
+						Sessions where you are the student.
+					</p>
+					<div id="studentAppointments" class="cards"></div>
+				</section>
+
+				<section id="tutoringSection" class="list-panel">
+					<h2>Appointments For Tutoring</h2>
+					<p class="section-note">
+						Sessions where you are the tutor and a student has
+						booked.
+					</p>
+					<div id="tutoringAppointments" class="cards"></div>
+				</section>
+
+				<section id="openSessionsSection" class="list-panel">
+					<h2>My Open Sessions</h2>
+					<p class="section-note">
+						Availability slots you posted that are still open.
+					</p>
+					<div id="openSessions" class="cards"></div>
+				</section>
+			</main>
+		</div>
+
+		<script src="account.js"></script>
+	</body>
+</html>
