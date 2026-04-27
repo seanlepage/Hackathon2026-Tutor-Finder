@@ -202,6 +202,106 @@ body {
 	gap: 12px;
 }
 
+.chat-panel {
+	max-width: 1000px;
+	margin: 0 auto;
+	padding: 0 20px 8px;
+}
+
+.chat-panel h2 {
+	font-size: 22px;
+	color: var(--brand-strong);
+	margin-bottom: 4px;
+}
+
+.chat-panel p {
+	color: var(--muted);
+	font-size: 14px;
+	margin-bottom: 10px;
+}
+
+.chat-messages {
+	background: rgba(255, 255, 255, 0.82);
+	border: 1px solid rgba(36, 60, 76, 0.12);
+	border-radius: 14px;
+	padding: 12px;
+	min-height: 60px;
+	max-height: 240px;
+	overflow: auto;
+	box-shadow: var(--shadow);
+	margin-bottom: 10px;
+	display: grid;
+	gap: 8px;
+}
+
+.chat-message {
+	padding: 9px 11px;
+	border-radius: 12px;
+	font-size: 14px;
+	line-height: 1.4;
+	max-width: 85%;
+}
+
+.chat-message.user {
+	justify-self: end;
+	background: linear-gradient(140deg, #3a6d8f, #5289ad);
+	color: #f4fcfb;
+}
+
+.chat-message.assistant {
+	justify-self: start;
+	background: #edf4f6;
+	border: 1px solid rgba(36, 60, 76, 0.08);
+	color: var(--ink);
+}
+
+.chat-form {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 10px;
+}
+
+.chat-form input {
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	padding: 12px;
+	font-size: 14px;
+	background: rgba(255, 255, 255, 0.82);
+	color: var(--ink);
+	outline: none;
+}
+
+.chat-form input:focus {
+	border-color: rgba(82, 137, 173, 0.55);
+	box-shadow: 0 0 0 3px rgba(82, 137, 173, 0.16);
+}
+
+.chat-form button {
+	border: 0;
+	border-radius: 12px;
+	padding: 0 16px;
+	background: linear-gradient(135deg, var(--brand), #6f9fbe);
+	color: #f4fcfb;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.chat-form button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.chat-status {
+	min-height: 20px;
+	margin-top: 8px;
+	font-size: 13px;
+	color: var(--muted);
+}
+
+.chat-status.error {
+	color: #a42e2e;
+}
+
 .field {
 	display: flex;
 	flex-direction: column;
@@ -245,6 +345,27 @@ body {
 	box-shadow: var(--shadow);
 	border: 1px solid rgba(36, 60, 76, 0.08);
 	backdrop-filter: blur(8px);
+}
+
+.card.ai-recommended {
+	border-color: rgba(82, 137, 173, 0.55);
+	box-shadow:
+		0 0 0 2px rgba(82, 137, 173, 0.16),
+		var(--shadow);
+}
+
+.ai-badge {
+	display: inline-block;
+	margin-bottom: 8px;
+	padding: 4px 9px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	background: #dceef8;
+	color: #225579;
+	border: 1px solid rgba(34, 85, 121, 0.25);
 }
 
 .card h3 {
@@ -379,6 +500,10 @@ body {
 	}
 
 	.controls {
+		grid-template-columns: 1fr;
+	}
+
+	.chat-form {
 		grid-template-columns: 1fr;
 	}
 

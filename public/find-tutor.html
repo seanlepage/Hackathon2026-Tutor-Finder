@@ -11,6 +11,7 @@
 			<div class="nav-links">
 				<a href="index.html">Home</a>
 				<a href="find-tutor.html">Find Tutor</a>
+				<a href="account.html">Account</a>
 			</div>
 			<div class="nav-auth">
 				<a href="sign-up.html" id="signUpLink">Sign Up</a>
@@ -82,6 +83,29 @@
 				</div>
 			</div>
 		</div>
+
+		<section class="chat-panel" aria-label="Tutor recommender chat">
+			<h2>Tutor Recommender Chat</h2>
+			<p>
+				Tell the assistant what you need, like subject, budget, and
+				online or in-person preference.
+			</p>
+			<div
+				id="chatMessages"
+				class="chat-messages"
+				aria-live="polite"
+			></div>
+			<form id="chatForm" class="chat-form">
+				<input
+					id="chatInput"
+					type="text"
+					placeholder="Example: I need an online math tutor under $40/hr"
+					required
+				/>
+				<button type="submit">Ask Gemini</button>
+			</form>
+			<div id="chatStatus" class="chat-status" aria-live="polite"></div>
+		</section>
 
 		<div id="tutorGrid" class="tutors"></div>
 

@@ -6,6 +6,7 @@ import {
 	getAllStudents,
 	getAllTutors,
 	getOneStudent,
+	recommendTutorsWithChat,
 	signInAccount,
 	seedStudents,
 	rateTutorById,
@@ -23,6 +24,7 @@ studentRouter.post("/", createStudent);
 studentRouter.post("/sign-in", signInAccount);
 studentRouter.post("/seed", seedStudents);
 studentRouter.post("/tutors", createTutor);
+studentRouter.post("/tutors/recommend/chat", recommendTutorsWithChat);
 studentRouter.post("/tutors/:id/rate", rateTutorById);
 
 studentRouter.put("/:id", updateStudent);

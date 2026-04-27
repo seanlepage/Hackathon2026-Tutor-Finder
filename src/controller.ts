@@ -18,6 +18,25 @@ import {
 import { ObjectId } from "mongodb";
 
 const ALLOWED_ROLES = new Set(["Tutor", "Student"]);
+const GEMINI_MODEL = "gemini-2.0-flash";
+
+type TutorCatalogEntry = {
+	id: string;
+	name: string;
+	subjects: string[];
+	inPerson: boolean;
+	online: boolean;
+	hourlyRate: number;
+	rating: number;
+	ratingCount: number;
+	program: string;
+};
+
+type TutorRecommendationPayload = {
+	reply: string;
+	recommendedTutorIds: string[];
+	source: "gemini" | "fallback";
+};
 
 function isNonEmptyString(value: unknown): value is string {
 	return typeof value === "string" && value.trim().length > 0;
@@ -181,6 +200,211 @@ function validateStudentBody(
 	return { isValid: true };
 }
 
+function buildTutorCatalog(
+	tutors: Awaited<ReturnType<typeof getAllTutorsDetailed>>,
+): TutorCatalogEntry[] {
+	return tutors.map((tutor) => ({
+		id: tutor._id?.toString() ?? "",
+		name: `${tutor.firstName} ${tutor.lastName}`.trim(),
+		subjects: tutor.subjects,
+		inPerson: tutor.inPerson,
+		online: tutor.online,
+		hourlyRate: tutor.hourlyRate,
+		rating: tutor.rating,
+		ratingCount: tutor.ratingCount,
+		program: tutor.program,
+	}));
+}
+
+function sanitizeRecommendationIds(
+	recommendationIds: unknown,
+	tutors: TutorCatalogEntry[],
+): string[] {
+	if (!Array.isArray(recommendationIds)) {
+		return [];
+	}
+
+	const validTutorIds = new Set(tutors.map((tutor) => tutor.id));
+	const deduped: string[] = [];
+
+	for (const tutorId of recommendationIds) {
+		if (typeof tutorId !== "string") {
+			continue;
+		}
+
+		if (!validTutorIds.has(tutorId) || deduped.includes(tutorId)) {
+			continue;
+		}
+
+		deduped.push(tutorId);
+		if (deduped.length >= 3) {
+			break;
+		}
+	}
+
+	return deduped;
+}
+
+function extractJSON(raw: string): Record<string, unknown> | null {
+	const trimmed = raw.trim();
+	if (!trimmed) {
+		return null;
+	}
+
+	try {
+		return JSON.parse(trimmed) as Record<string, unknown>;
+	} catch {
+		const match = trimmed.match(/\{[\s\S]*\}/);
+		if (!match) {
+			return null;
+		}
+
+		try {
+			return JSON.parse(match[0]) as Record<string, unknown>;
+		} catch {
+			return null;
+		}
+	}
+}
+
+function fallbackRecommendation(
+	message: string,
+	tutors: TutorCatalogEntry[],
+): TutorRecommendationPayload {
+	const normalizedMessage = message.toLowerCase();
+	const budgetMatch = normalizedMessage.match(/(under|below|max)\s*\$?(\d+)/);
+	const budgetLimit = budgetMatch ? Number(budgetMatch[2]) : Infinity;
+
+	const subjectPreference = ["math", "science", "english"].find((subject) =>
+		normalizedMessage.includes(subject),
+	);
+
+	const modalityPreference = normalizedMessage.includes("in person")
+		? "inperson"
+		: normalizedMessage.includes("online")
+			? "online"
+			: "any";
+
+	const scoredTutors = tutors
+		.map((tutor) => {
+			let score = 0;
+
+			if (
+				subjectPreference &&
+				tutor.subjects.includes(subjectPreference)
+			) {
+				score += 3;
+			}
+
+			if (modalityPreference === "online" && tutor.online) {
+				score += 2;
+			}
+
+			if (modalityPreference === "inperson" && tutor.inPerson) {
+				score += 2;
+			}
+
+			if (tutor.hourlyRate <= budgetLimit) {
+				score += 2;
+			}
+
+			score += tutor.rating;
+			return { tutor, score };
+		})
+		.sort((a, b) => b.score - a.score)
+		.slice(0, 3);
+
+	const recommendedTutorIds = scoredTutors.map(({ tutor }) => tutor.id);
+	const recommendedNames = scoredTutors
+		.map(({ tutor }) => tutor.name)
+		.join(", ");
+
+	return {
+		reply: recommendedNames
+			? `Based on your request, I recommend: ${recommendedNames}. You can share your goals, budget, and preferred format for a more tailored match.`
+			: "I could not find a strong match yet. Try adding your subject, budget, and whether you prefer online or in-person tutoring.",
+		recommendedTutorIds,
+		source: "fallback",
+	};
+}
+
+async function getGeminiRecommendation(
+	apiKey: string,
+	message: string,
+	tutors: TutorCatalogEntry[],
+): Promise<TutorRecommendationPayload | null> {
+	const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+	const requestBody = {
+		systemInstruction: {
+			parts: [
+				{
+					text: "You are a tutor recommendation assistant. Return strict JSON with keys: reply (string) and recommendedTutorIds (array of tutor id strings, max 3). Only use tutor ids that appear in the provided tutor catalog.",
+				},
+			],
+		},
+		contents: [
+			{
+				parts: [
+					{
+						text: `Student request: ${message}\nTutor catalog: ${JSON.stringify(tutors)}`,
+					},
+				],
+			},
+		],
+		generationConfig: {
+			temperature: 0.4,
+			responseMimeType: "application/json",
+		},
+	};
+
+	const response = await fetch(endpoint, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(requestBody),
+	});
+
+	if (!response.ok) {
+		throw new Error(`Gemini request failed with status ${response.status}`);
+	}
+
+	const data = (await response.json()) as {
+		candidates?: Array<{
+			content?: {
+				parts?: Array<{ text?: string }>;
+			};
+		}>;
+	};
+
+	const rawText =
+		data.candidates?.[0]?.content?.parts
+			?.map((part) => part.text ?? "")
+			.join("") ?? "";
+	const parsed = extractJSON(rawText);
+
+	if (!parsed) {
+		return null;
+	}
+
+	const reply = typeof parsed.reply === "string" ? parsed.reply : "";
+	const recommendedTutorIds = sanitizeRecommendationIds(
+		parsed.recommendedTutorIds,
+		tutors,
+	);
+
+	if (!reply.trim()) {
+		return null;
+	}
+
+	return {
+		reply,
+		recommendedTutorIds,
+		source: "gemini",
+	};
+}
+
 /**
  * TODO: Copy the route handling logic from the previous exercise
  * into these functions. You will need to use the data from
@@ -285,9 +509,11 @@ export const createStudent = async (req: Request, res: Response) => {
 			ratingCount: 0,
 		});
 
+		const { passwordHash: _, ...safeStudent } = result;
+
 		res.status(201).json({
 			success: true,
-			student: result,
+			student: safeStudent,
 		});
 	} catch (error) {
 		console.error("Error adding student:", error);
@@ -459,6 +685,75 @@ export const getAllTutors = async (req: Request, res: Response) => {
 	}
 };
 
+/**
+ * POST /students/tutors/recommend/chat - Uses Gemini to recommend tutors from the current catalog.
+ * Body: { message: string }
+ */
+export const recommendTutorsWithChat = async (req: Request, res: Response) => {
+	const { message } = req.body;
+
+	if (typeof message !== "string" || message.trim().length < 3) {
+		return res.status(400).json({
+			success: false,
+			message: "message must be a string with at least 3 characters",
+		});
+	}
+
+	try {
+		const tutors = await getAllTutorsDetailed();
+		const tutorCatalog = buildTutorCatalog(tutors);
+
+		if (tutorCatalog.length === 0) {
+			return res.status(200).json({
+				success: true,
+				reply: "There are no tutors available yet.",
+				recommendedTutorIds: [],
+				source: "fallback",
+			});
+		}
+
+		const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+		let recommendation: TutorRecommendationPayload | null = null;
+
+		if (geminiApiKey) {
+			try {
+				recommendation = await getGeminiRecommendation(
+					geminiApiKey,
+					message,
+					tutorCatalog,
+				);
+			} catch (geminiError) {
+				console.warn(
+					"Gemini recommendation failed, using fallback.",
+					geminiError,
+				);
+			}
+		}
+
+		if (!recommendation) {
+			recommendation = fallbackRecommendation(message, tutorCatalog);
+		}
+
+		const recommendedTutors = tutorCatalog.filter((tutor) =>
+			recommendation?.recommendedTutorIds.includes(tutor.id),
+		);
+
+		return res.status(200).json({
+			success: true,
+			reply: recommendation.reply,
+			recommendedTutorIds: recommendation.recommendedTutorIds,
+			recommendedTutors,
+			source: recommendation.source,
+		});
+	} catch (error) {
+		console.error("Error generating tutor recommendations:", error);
+		return res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
+
 export const signInAccount = async (req: Request, res: Response) => {
 	const { email, passwordHash } = req.body;
 
@@ -527,9 +822,11 @@ export const createTutor = async (req: Request, res: Response) => {
 			ratingCount: 0,
 		});
 
+		const { passwordHash: _, ...safeTutor } = result;
+
 		return res.status(201).json({
 			success: true,
-			tutor: result,
+			tutor: safeTutor,
 		});
 	} catch (error) {
 		console.error("Error adding tutor:", error);
