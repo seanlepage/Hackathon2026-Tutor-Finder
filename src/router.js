@@ -11,9 +11,9 @@ import {
 	seedStudents,
 	rateTutorById,
 	updateStudent,
-} from "./controller";
+} from "./controller.js";
 
-const studentRouter: Router = Router();
+const studentRouter = Router();
 
 studentRouter.get("/", getAllStudents);
 

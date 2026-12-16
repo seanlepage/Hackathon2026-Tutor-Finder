@@ -1,11 +1,11 @@
 import express from "express";
-import studentRouter from "./router";
-import { initDB } from "./model";
-import eventsRouter from "./events.router";
-import { initEventsDB } from "./events.model";
+import studentRouter from "./router.js";
+import { initDB } from "./model.js";
+import eventsRouter from "./events.router.js";
+import { initEventsDB } from "./events.model.js";
 
 const app = express();
-const port = 3000;
+const port = process.env.PORT || 3000;
 
 // Middleware to parse incoming JSON requests
 app.use(express.json());
@@ -25,13 +25,6 @@ app.use("/events", eventsRouter);
 app.use((req, res) => {
 	res.status(404).json({ message: "Resource not found" });
 });
-
-/**
- * if there were multiple endpoints in the application.
- * you'd for example, if there was /classes
- * there would be a router to handle the endpoint and in the server.ts
- * app.use("/classes", classesRouter)
- */
 
 /**
  * Starts the Express server and listens on the specified port only after DB is ready.

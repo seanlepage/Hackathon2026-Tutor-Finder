@@ -8,9 +8,9 @@ import {
 	cancelEventHandler,
 	updateEventHandler,
 	deleteEventHandler,
-} from "./events.controller";
+} from "./events.controller.js";
 
-const eventsRouter: Router = Router();
+const eventsRouter = Router();
 
 // GET  /events                 → all events (?available=true, ?tutorId=, ?studentId=)
 // GET  /events/:id             → single event
