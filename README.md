@@ -1,7 +1,16 @@
-# Tutor Finder
+# JAC-OFT (Tutor Finder)
 
 A tutoring site for finding tutors, requesting sessions, and managing availability.
 The frontend uses React and Vite; the API uses Express and MongoDB.
+
+JAC-OFT started as a hackathon project and has continued to evolve over time.
+See the [Devpost project](https://devpost.com/software/jac-oft#updates) for its
+original submission and updates.
+During the hackathon, we applied for the Best MongoDB App and Most Creative
+Domain Name challenges.
+
+This project is intended for demos, not production use. Use sample data and
+avoid real passwords or sensitive information.
 
 ## Setup
 
@@ -19,11 +28,12 @@ npm run server
 ```
 
 Open http://localhost:3000. `npm run server` builds the frontend and starts the
-API with automatic restarts. Use `npm start` to build and start without automatic
-restarts, and set `PORT` to use a different port.
+API with automatic restarts when server files change. Use `npm start` to build
+and start without automatic restarts, and set `PORT` to use a different port.
 
 For frontend development, start `npm run server` in one terminal and
-`npm run dev` in another, then open the Vite URL shown in the terminal.
+`npm run dev` in another, then open the Vite URL shown in the terminal for
+frontend updates.
 Vite proxies API requests to port 3000; set `API_PROXY_TARGET` if the API uses
 a different address.
 
