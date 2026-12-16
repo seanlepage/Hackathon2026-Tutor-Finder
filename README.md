@@ -6,6 +6,8 @@ The frontend uses React and Vite; the API uses Express and MongoDB.
 JAC-OFT started as a hackathon project and has continued to evolve over time.
 See the [Devpost project](https://devpost.com/software/jac-oft#updates) for its
 original submission and updates.
+During the hackathon, we applied for the Best MongoDB App and Most Creative
+Domain Name challenges.
 
 This project is intended for demos, not production use. Use sample data and
 avoid real passwords or sensitive information.
