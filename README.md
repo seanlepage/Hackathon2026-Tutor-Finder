@@ -1,6 +1,7 @@
 # Tutor Finder
 
 A tutoring site for finding tutors, requesting sessions, and managing availability.
+The frontend uses React and Vite; the API uses Express and MongoDB.
 
 ## Setup
 
@@ -17,8 +18,17 @@ $env:MONGO_DB = "tutors"
 npm run server
 ```
 
-Open http://localhost:3000. Set `PORT` to use a different port, or use
-`npm start` to run without automatic restarts.
+Open http://localhost:3000. `npm run server` builds the frontend and starts the
+API with automatic restarts. Use `npm start` to build and start without automatic
+restarts, and set `PORT` to use a different port.
+
+For frontend development, start `npm run server` in one terminal and
+`npm run dev` in another, then open the Vite URL shown in the terminal.
+Vite proxies API requests to port 3000; set `API_PROXY_TARGET` if the API uses
+a different address.
+
+Run `npm test` to build the frontend and check page and API routing.
+
 On an empty database, the app adds sample tutor accounts. Existing records are
 preserved when the server restarts.
 
