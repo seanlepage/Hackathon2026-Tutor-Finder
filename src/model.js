@@ -1,84 +1,9 @@
-/**
- * Model for students. This is a simplified version of an actual
- * model that may be used in a larger application.
- */
-import {
-	Collection,
-	ObjectId,
-	MongoClient,
-	MongoError,
-	DeleteResult,
-} from "mongodb";
+import { ObjectId, MongoClient, MongoError } from "mongodb";
 
-let studentsCollection: Collection<Student> | undefined;
-let client: MongoClient;
+let studentsCollection;
+let client;
 
-/**
- * Allowed role values.
- */
-export type Role = "Tutor" | "Student";
-
-/**
- * Interface representing a person in the students collection.
- * A person can be a student, tutor, or both.
- */
-export interface Student {
-	_id?: ObjectId;
-	roles: Role[];
-	firstName: string;
-	lastName: string;
-	email: string;
-	passwordHash: string;
-	program: string;
-	tutorIds: ObjectId[];
-	studentIds: ObjectId[];
-	subjects: string[];
-	inPerson: boolean;
-	online: boolean;
-	hourlyRate: number;
-	rating: number;
-	ratingCount: number;
-	ratedTutorIds?: ObjectId[];
-}
-
-export interface StudentProfile {
-	_id?: ObjectId;
-	roles: Role[];
-	firstName: string;
-	lastName: string;
-	email: string;
-	program: string;
-	subjects: string[];
-	inPerson: boolean;
-	online: boolean;
-	hourlyRate: number;
-	rating: number;
-	ratingCount: number;
-}
-
-export interface StudentDetails extends Student {
-	tutors: StudentProfile[];
-	students: StudentProfile[];
-}
-
-/**
- * Initial documents added to our students collection.
- */
-const mayaId = new ObjectId();
-const liamId = new ObjectId();
-const noaId = new ObjectId();
-const emmaId = new ObjectId();
-
-type SeedTutor = {
-	name: string;
-	subject: string;
-	type: "online" | "inperson" | "both";
-	cost: number;
-	rating: number;
-	ratingCount: number;
-};
-
-const seedTutors: SeedTutor[] = [
+const seedTutors = [
 	{
 		name: "Olivia Chen",
 		subject: "math",
@@ -281,14 +206,14 @@ const seedTutors: SeedTutor[] = [
 	},
 ];
 
-export const database: Student[] = seedTutors.map((t) => {
+export const database = seedTutors.map((t) => {
 	const [firstName, lastName] = t.name.split(" ");
 	const isOnline = t.type === "online" || t.type === "both";
 	const isInPerson = t.type === "inperson" || t.type === "both";
 
 	return {
 		_id: new ObjectId(),
-		roles: ["Tutor"] as Role[],
+		roles: ["Tutor"],
 		firstName,
 		lastName,
 		email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.edu`,
@@ -306,24 +231,20 @@ export const database: Student[] = seedTutors.map((t) => {
 	};
 });
 
-function uniqueIds(ids: ObjectId[]): ObjectId[] {
-	const byHex = new Map<string, ObjectId>();
+function uniqueIds(ids) {
+	const byHex = new Map();
 	for (const id of ids) {
 		byHex.set(id.toHexString(), id);
 	}
 	return Array.from(byHex.values());
 }
 
-function idDiff(nextIds: ObjectId[], prevIds: ObjectId[]): ObjectId[] {
+function idDiff(nextIds, prevIds) {
 	const prevSet = new Set(prevIds.map((id) => id.toHexString()));
 	return nextIds.filter((id) => !prevSet.has(id.toHexString()));
 }
 
-async function syncStudentRelations(
-	currentId: ObjectId,
-	previous: Student | null,
-	next: Student,
-) {
+async function syncStudentRelations(currentId, previous, next) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -389,7 +310,7 @@ async function syncStudentRelations(
 	);
 }
 
-async function removeAllRelationsForStudent(currentId: ObjectId) {
+async function removeAllRelationsForStudent(currentId) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -406,8 +327,8 @@ async function removeAllRelationsForStudent(currentId: ObjectId) {
 	);
 }
 
-function toProfile(student: Student): StudentProfile {
-	const normalized = normalizeStudentDocument(student as Partial<Student>);
+function toProfile(student) {
+	const normalized = normalizeStudentDocument(student);
 
 	return {
 		_id: normalized._id,
@@ -425,13 +346,13 @@ function toProfile(student: Student): StudentProfile {
 	};
 }
 
-function normalizeRoles(value: unknown): Role[] {
+function normalizeRoles(value) {
 	if (!Array.isArray(value)) {
 		return ["Student"];
 	}
 
 	const roles = value.filter(
-		(role): role is Role => role === "Tutor" || role === "Student",
+		(role) => role === "Tutor" || role === "Student",
 	);
 
 	if (roles.length === 0) {
@@ -441,9 +362,7 @@ function normalizeRoles(value: unknown): Role[] {
 	return [...new Set(roles)];
 }
 
-function normalizeStudentDocument(
-	raw: Partial<Student> & { name?: string },
-): Student {
+function normalizeStudentDocument(raw) {
 	const tutorIds = normalizeObjectIdArray(raw.tutorIds);
 	const studentIds = normalizeObjectIdArray(raw.studentIds);
 	const ratedTutorIds = normalizeObjectIdArray(raw.ratedTutorIds);
@@ -474,22 +393,22 @@ function normalizeStudentDocument(
 	};
 }
 
-function normalizeSubjects(value: unknown): string[] {
+function normalizeSubjects(value) {
 	if (!Array.isArray(value)) {
 		return [];
 	}
 
 	return value
-		.filter((v): v is string => typeof v === "string")
+		.filter((v) => typeof v === "string")
 		.map((subject) => subject.trim())
 		.filter((subject) => subject.length > 0);
 }
 
-function normalizeBoolean(value: unknown): boolean {
+function normalizeBoolean(value) {
 	return typeof value === "boolean" ? value : false;
 }
 
-function normalizeHourlyRate(value: unknown): number {
+function normalizeHourlyRate(value) {
 	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
 		return 0;
 	}
@@ -497,7 +416,7 @@ function normalizeHourlyRate(value: unknown): number {
 	return value;
 }
 
-function normalizeRating(value: unknown): number {
+function normalizeRating(value) {
 	if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
 		return 0;
 	}
@@ -505,7 +424,7 @@ function normalizeRating(value: unknown): number {
 	return value;
 }
 
-function normalizeRatingCount(value: unknown): number {
+function normalizeRatingCount(value) {
 	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
 		return 0;
 	}
@@ -513,12 +432,12 @@ function normalizeRatingCount(value: unknown): number {
 	return value;
 }
 
-function normalizeObjectIdArray(value: unknown): ObjectId[] {
+function normalizeObjectIdArray(value) {
 	if (!Array.isArray(value)) {
 		return [];
 	}
 
-	const normalized: ObjectId[] = [];
+	const normalized = [];
 	for (const item of value) {
 		if (item instanceof ObjectId) {
 			normalized.push(item);
@@ -533,7 +452,7 @@ function normalizeObjectIdArray(value: unknown): ObjectId[] {
 	return uniqueIds(normalized);
 }
 
-async function getProfilesByIds(ids: unknown): Promise<StudentProfile[]> {
+async function getProfilesByIds(ids) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -553,13 +472,11 @@ async function getProfilesByIds(ids: unknown): Promise<StudentProfile[]> {
 
 	return normalizedIds
 		.map((id) => profileById.get(id.toHexString()))
-		.filter((item): item is StudentProfile => Boolean(item));
+		.filter((item) => Boolean(item));
 }
 
-async function toStudentDetails(student: Student): Promise<StudentDetails> {
-	const normalized = normalizeStudentDocument(
-		student as Partial<Student> & { name?: string },
-	);
+async function toStudentDetails(student) {
+	const normalized = normalizeStudentDocument(student);
 
 	const [tutors, students] = await Promise.all([
 		getProfilesByIds(normalized.tutorIds),
@@ -643,7 +560,7 @@ export async function initDB() {
  * Resets the students collection with the default seed data.
  * @returns Number of inserted seed records.
  */
-export async function resetSeedData(): Promise<number> {
+export async function resetSeedData() {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -662,26 +579,26 @@ export async function resetSeedData(): Promise<number> {
  * Retrieves all student records from the database.
  * @returns The collection of Student objects or undefined if not initialized.
  */
-export async function getAll(): Promise<Student[]> {
+export async function getAll() {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
 	return await studentsCollection.find().toArray();
 }
 
-export async function getAllDetailed(): Promise<StudentDetails[]> {
+export async function getAllDetailed() {
 	const all = await getAll();
 	return Promise.all(all.map((student) => toStudentDetails(student)));
 }
 
-export async function getAllTutors(): Promise<Student[]> {
+export async function getAllTutors() {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
 	return await studentsCollection.find({ roles: "Tutor" }).toArray();
 }
 
-export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
+export async function getAllTutorsDetailed() {
 	const tutors = await getAllTutors();
 	return Promise.all(tutors.map((tutor) => toStudentDetails(tutor)));
 }
@@ -690,7 +607,7 @@ export async function getAllTutorsDetailed(): Promise<StudentDetails[]> {
  * @param id - The ID of the student to retrieve.
  * @returns The student object if found, otherwise undefined.
  */
-export async function getOne(id: string): Promise<Student | null> {
+export async function getOne(id) {
 	// Check that the collection is initialized.
 
 	if (!studentsCollection) {
@@ -699,9 +616,7 @@ export async function getOne(id: string): Promise<Student | null> {
 	return await studentsCollection?.findOne({ _id: new ObjectId(id) });
 }
 
-export async function getOneDetailed(
-	id: string,
-): Promise<StudentDetails | null> {
+export async function getOneDetailed(id) {
 	const student = await getOne(id);
 	if (!student) {
 		return null;
@@ -714,7 +629,7 @@ export async function getOneDetailed(
  * Adds a new student to the database.
  * @param student - The Student object to add.
  */
-export async function addOne(student: Student): Promise<Student> {
+export async function addOne(student) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -732,19 +647,14 @@ export async function addOne(student: Student): Promise<Student> {
  * Updates an existing student in the database.
  *
  * @param {string} studentId - The ID of the student to update.
- * @param {Partial<Student>} updatedData - An object containing the fields to update.
- * @returns {Promise<Student | undefined>} - The updated student object if found, otherwise undefined.
+ * @param {object} updatedData - An object containing the fields to update.
  *
  * This function:
  * - Searches for a student by ID.
  * - Updates only the specified fields using MongoDB's `$set` operator.
  * - Returns the updated student document after modification.
- * @see https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype
  */
-export async function updateOneStudent(
-	studentId: string,
-	updatedData: Partial<Student>,
-): Promise<Student | null> {
+export async function updateOneStudent(studentId, updatedData) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -776,9 +686,7 @@ export async function updateOneStudent(
  * Deletes a student from the database.
  * @param studentId - The ID of the student to delete.
  */
-export async function deleteOne(
-	studentId: string,
-): Promise<DeleteResult | null> {
+export async function deleteOne(studentId) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -798,20 +706,7 @@ export async function deleteOne(
 	return deleteResult;
 }
 
-export async function rateTutor(
-	tutorId: string,
-	newScore: number,
-	raterId: string,
-): Promise<
-	| { status: "ok"; tutor: Student }
-	| {
-			status:
-				| "not-found"
-				| "rater-not-found"
-				| "not-student"
-				| "already-rated";
-	  }
-> {
+export async function rateTutor(tutorId, newScore, raterId) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}
@@ -891,7 +786,7 @@ export async function rateTutor(
 	return { status: "ok", tutor: result.value };
 }
 
-export async function getByEmail(email: string): Promise<Student | null> {
+export async function getByEmail(email) {
 	if (!studentsCollection) {
 		throw new Error("Database not initialized. Call initDB() first.");
 	}

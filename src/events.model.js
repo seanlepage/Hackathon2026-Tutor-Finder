@@ -2,53 +2,29 @@
  * Model for scheduled tutoring events.
  * Tutors create availability slots; students can also book directly.
  */
-import { Collection, ObjectId, MongoClient, MongoError } from "mongodb";
+import { ObjectId, MongoClient, MongoError } from "mongodb";
 
-let eventsCollection: Collection<Event> | undefined;
-let schedulerClient: MongoClient;
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-/**
- * available   — tutor posted the slot, open for students to claim
- * pending     — student requested a direct booking, waiting for tutor confirmation
- * unavailable — a student has booked or claimed the slot
- * cancelled   — tutor cancelled the slot
- */
-export type EventStatus = "available" | "pending" | "unavailable" | "cancelled";
-export type EventLocation = "online" | "inperson";
-
-export interface Event {
-	_id?: ObjectId;
-	tutorId: ObjectId;
-	studentId: ObjectId | null;
-	subject: string;
-	startTime: string;
-	endTime: string;
-	location: EventLocation;
-	notes: string;
-	status: EventStatus;
-	createdAt: string;
-}
+let eventsCollection;
+let schedulerClient;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function normalizeStatus(value: unknown): EventStatus {
+function normalizeStatus(value) {
 	if (value === "pending" || value === "unavailable" || value === "cancelled")
 		return value;
 	return "available";
 }
 
-function normalizeLocation(value: unknown): EventLocation {
+function normalizeLocation(value) {
 	if (value === "inperson") return "inperson";
 	return "online";
 }
 
-function normalizeString(value: unknown, fallback = ""): string {
+function normalizeString(value, fallback = "") {
 	return typeof value === "string" ? value.trim() : fallback;
 }
 
-function normalizeObjectId(value: unknown): ObjectId | null {
+function normalizeObjectId(value) {
 	if (value instanceof ObjectId) return value;
 	if (typeof value === "string" && ObjectId.isValid(value)) {
 		return new ObjectId(value);
@@ -56,7 +32,7 @@ function normalizeObjectId(value: unknown): ObjectId | null {
 	return null;
 }
 
-function normalizeEvent(raw: Partial<Event>): Event {
+function normalizeEvent(raw) {
 	return {
 		_id: raw._id,
 		tutorId: normalizeObjectId(raw.tutorId) ?? new ObjectId(),
@@ -73,7 +49,7 @@ function normalizeEvent(raw: Partial<Event>): Event {
 
 // ─── DB Init ──────────────────────────────────────────────────────────────────
 
-export async function initEventsDB(): Promise<void> {
+export async function initEventsDB() {
 	try {
 		const url = `mongodb://${process.env.MONGO_USER}:${process.env.MONGO_PWD}@${process.env.MONGO_HOST}/`;
 
@@ -114,12 +90,12 @@ export async function initEventsDB(): Promise<void> {
 
 // ─── CRUD ─────────────────────────────────────────────────────────────────────
 
-export async function getAllEvents(): Promise<Event[]> {
+export async function getAllEvents() {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 	return await eventsCollection.find().sort({ startTime: 1 }).toArray();
 }
 
-export async function getAvailableEvents(): Promise<Event[]> {
+export async function getAvailableEvents() {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 	return await eventsCollection
 		.find({ status: "available" })
@@ -127,7 +103,7 @@ export async function getAvailableEvents(): Promise<Event[]> {
 		.toArray();
 }
 
-export async function getEventsByTutor(tutorId: string): Promise<Event[]> {
+export async function getEventsByTutor(tutorId) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 	return await eventsCollection
 		.find({ tutorId: new ObjectId(tutorId) })
@@ -135,7 +111,7 @@ export async function getEventsByTutor(tutorId: string): Promise<Event[]> {
 		.toArray();
 }
 
-export async function getEventsByStudent(studentId: string): Promise<Event[]> {
+export async function getEventsByStudent(studentId) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 	return await eventsCollection
 		.find({ studentId: new ObjectId(studentId) })
@@ -143,7 +119,7 @@ export async function getEventsByStudent(studentId: string): Promise<Event[]> {
 		.toArray();
 }
 
-export async function getEventById(id: string): Promise<Event | null> {
+export async function getEventById(id) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 	return await eventsCollection.findOne({ _id: new ObjectId(id) });
 }
@@ -152,12 +128,10 @@ export async function getEventById(id: string): Promise<Event | null> {
  * Tutor creates an availability slot.
  * studentId is null, status is "available".
  */
-export async function createEvent(
-	data: Omit<Event, "_id" | "createdAt" | "studentId" | "status">,
-): Promise<Event> {
+export async function createEvent(data) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 
-	const newEvent: Event = normalizeEvent({
+	const newEvent = normalizeEvent({
 		...data,
 		studentId: null,
 		status: "available",
@@ -172,12 +146,10 @@ export async function createEvent(
  * Student books a session directly with a tutor.
  * Creates the event as "pending" with the studentId already set.
  */
-export async function bookEvent(
-	data: Omit<Event, "_id" | "createdAt" | "status">,
-): Promise<Event> {
+export async function bookEvent(data) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 
-	const newEvent: Event = normalizeEvent({
+	const newEvent = normalizeEvent({
 		...data,
 		status: "pending",
 		createdAt: new Date().toISOString(),
@@ -191,10 +163,7 @@ export async function bookEvent(
  * Student claims an existing available slot.
  * Sets studentId and flips status to "unavailable".
  */
-export async function claimEvent(
-	eventId: string,
-	studentId: string,
-): Promise<Event | null> {
+export async function claimEvent(eventId, studentId) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 
 	const result = await eventsCollection.findOneAndUpdate(
@@ -214,10 +183,7 @@ export async function claimEvent(
 /**
  * Tutor accepts a pending direct booking request.
  */
-export async function acceptEvent(
-	eventId: string,
-	tutorId: string,
-): Promise<Event | null> {
+export async function acceptEvent(eventId, tutorId) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 
 	const result = await eventsCollection.findOneAndUpdate(
@@ -240,7 +206,7 @@ export async function acceptEvent(
 /**
  * Cancels a slot. Clears studentId if one was set.
  */
-export async function cancelEvent(id: string): Promise<Event | null> {
+export async function cancelEvent(id) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 
 	const result = await eventsCollection.findOneAndUpdate(
@@ -255,10 +221,7 @@ export async function cancelEvent(id: string): Promise<Event | null> {
 /**
  * Updates fields on an available slot (tutor editing).
  */
-export async function updateEvent(
-	id: string,
-	data: Partial<Omit<Event, "_id" | "createdAt" | "studentId" | "status">>,
-): Promise<Event | null> {
+export async function updateEvent(id, data) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 
 	const result = await eventsCollection.findOneAndUpdate(
@@ -270,7 +233,7 @@ export async function updateEvent(
 	return result.value ?? null;
 }
 
-export async function deleteEvent(id: string): Promise<boolean> {
+export async function deleteEvent(id) {
 	if (!eventsCollection) throw new Error("Events DB not initialized.");
 	const result = await eventsCollection.deleteOne({ _id: new ObjectId(id) });
 	return result.deletedCount === 1;

@@ -1,4 +1,3 @@
-import { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import {
 	getAllEvents,
@@ -13,22 +12,18 @@ import {
 	cancelEvent,
 	updateEvent,
 	deleteEvent,
-	EventLocation,
-} from "./events.model";
+} from "./events.model.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const VALID_LOCATIONS = new Set<EventLocation>(["online", "inperson"]);
+const VALID_LOCATIONS = new Set(["online", "inperson"]);
 
-function isValidISODate(value: unknown): value is string {
+function isValidISODate(value) {
 	if (typeof value !== "string") return false;
 	return !isNaN(new Date(value).getTime());
 }
 
-function validateEventBody(
-	body: Record<string, unknown>,
-	isPartial: boolean,
-): { isValid: boolean; message?: string } {
+function validateEventBody(body, isPartial) {
 	if (!isPartial) {
 		const required = [
 			"tutorId",
@@ -47,14 +42,14 @@ function validateEventBody(
 		}
 	}
 
-	if ("tutorId" in body && !ObjectId.isValid(body.tutorId as string)) {
+	if ("tutorId" in body && !ObjectId.isValid(body.tutorId)) {
 		return { isValid: false, message: "tutorId must be a valid ObjectId" };
 	}
 
 	if (
 		"studentId" in body &&
 		body.studentId !== null &&
-		!ObjectId.isValid(body.studentId as string)
+		!ObjectId.isValid(body.studentId)
 	) {
 		return {
 			isValid: false,
@@ -87,10 +82,7 @@ function validateEventBody(
 	}
 
 	if ("startTime" in body && "endTime" in body) {
-		if (
-			new Date(body.endTime as string) <=
-			new Date(body.startTime as string)
-		) {
+		if (new Date(body.endTime) <= new Date(body.startTime)) {
 			return {
 				isValid: false,
 				message: "endTime must be after startTime",
@@ -98,10 +90,7 @@ function validateEventBody(
 		}
 	}
 
-	if (
-		"location" in body &&
-		!VALID_LOCATIONS.has(body.location as EventLocation)
-	) {
+	if ("location" in body && !VALID_LOCATIONS.has(body.location)) {
 		return {
 			isValid: false,
 			message: 'location must be "online" or "inperson"',
@@ -123,7 +112,7 @@ function validateEventBody(
  * ?tutorId=...    → slots for a specific tutor
  * ?studentId=...  → slots booked by a specific student
  */
-export const getEvents = async (req: Request, res: Response) => {
+export const getEvents = async (req, res) => {
 	try {
 		const { tutorId, studentId, available } = req.query;
 
@@ -133,22 +122,22 @@ export const getEvents = async (req: Request, res: Response) => {
 		}
 
 		if (tutorId) {
-			if (!ObjectId.isValid(tutorId as string)) {
+			if (!ObjectId.isValid(tutorId)) {
 				return res
 					.status(400)
 					.json({ success: false, message: "Invalid tutorId" });
 			}
-			const events = await getEventsByTutor(tutorId as string);
+			const events = await getEventsByTutor(tutorId);
 			return res.status(200).json({ success: true, events });
 		}
 
 		if (studentId) {
-			if (!ObjectId.isValid(studentId as string)) {
+			if (!ObjectId.isValid(studentId)) {
 				return res
 					.status(400)
 					.json({ success: false, message: "Invalid studentId" });
 			}
-			const events = await getEventsByStudent(studentId as string);
+			const events = await getEventsByStudent(studentId);
 			return res.status(200).json({ success: true, events });
 		}
 
@@ -165,7 +154,7 @@ export const getEvents = async (req: Request, res: Response) => {
 /**
  * GET /events/:id
  */
-export const getEvent = async (req: Request, res: Response) => {
+export const getEvent = async (req, res) => {
 	const { id } = req.params;
 
 	if (!ObjectId.isValid(id)) {
@@ -201,8 +190,8 @@ export const getEvent = async (req: Request, res: Response) => {
  * 2. Student books directly with a tutor — studentId present in body.
  *    → status: "pending", studentId set immediately
  */
-export const createEventHandler = async (req: Request, res: Response) => {
-	const body = req.body as Record<string, unknown>;
+export const createEventHandler = async (req, res) => {
+	const body = req.body;
 	const validation = validateEventBody(body, false);
 
 	if (!validation.isValid) {
@@ -222,22 +211,22 @@ export const createEventHandler = async (req: Request, res: Response) => {
 		if (isStudentBooking) {
 			// Student-initiated direct booking
 			event = await bookEvent({
-				tutorId: new ObjectId(body.tutorId as string),
-				studentId: new ObjectId(body.studentId as string),
-				subject: (body.subject as string).trim(),
-				startTime: body.startTime as string,
-				endTime: body.endTime as string,
-				location: body.location as EventLocation,
+				tutorId: new ObjectId(body.tutorId),
+				studentId: new ObjectId(body.studentId),
+				subject: body.subject.trim(),
+				startTime: body.startTime,
+				endTime: body.endTime,
+				location: body.location,
 				notes: typeof body.notes === "string" ? body.notes.trim() : "",
 			});
 		} else {
 			// Tutor-created availability slot
 			event = await createEvent({
-				tutorId: new ObjectId(body.tutorId as string),
-				subject: (body.subject as string).trim(),
-				startTime: body.startTime as string,
-				endTime: body.endTime as string,
-				location: body.location as EventLocation,
+				tutorId: new ObjectId(body.tutorId),
+				subject: body.subject.trim(),
+				startTime: body.startTime,
+				endTime: body.endTime,
+				location: body.location,
 				notes: typeof body.notes === "string" ? body.notes.trim() : "",
 			});
 		}
@@ -255,7 +244,7 @@ export const createEventHandler = async (req: Request, res: Response) => {
  * POST /events/:id/accept
  * Tutor accepts an existing pending direct booking request.
  */
-export const acceptEventHandler = async (req: Request, res: Response) => {
+export const acceptEventHandler = async (req, res) => {
 	const { id } = req.params;
 	const { tutorId } = req.body;
 
@@ -295,7 +284,7 @@ export const acceptEventHandler = async (req: Request, res: Response) => {
  * POST /events/:id/claim
  * Student claims an existing available slot.
  */
-export const claimEventHandler = async (req: Request, res: Response) => {
+export const claimEventHandler = async (req, res) => {
 	const { id } = req.params;
 	const { studentId } = req.body;
 
@@ -332,7 +321,7 @@ export const claimEventHandler = async (req: Request, res: Response) => {
 /**
  * POST /events/:id/cancel
  */
-export const cancelEventHandler = async (req: Request, res: Response) => {
+export const cancelEventHandler = async (req, res) => {
 	const { id } = req.params;
 
 	if (!ObjectId.isValid(id)) {
@@ -360,9 +349,9 @@ export const cancelEventHandler = async (req: Request, res: Response) => {
 /**
  * PUT /events/:id
  */
-export const updateEventHandler = async (req: Request, res: Response) => {
+export const updateEventHandler = async (req, res) => {
 	const { id } = req.params;
-	const body = req.body as Record<string, unknown>;
+	const body = req.body;
 
 	if (!ObjectId.isValid(id)) {
 		return res
@@ -397,7 +386,7 @@ export const updateEventHandler = async (req: Request, res: Response) => {
 /**
  * DELETE /events/:id
  */
-export const deleteEventHandler = async (req: Request, res: Response) => {
+export const deleteEventHandler = async (req, res) => {
 	const { id } = req.params;
 
 	if (!ObjectId.isValid(id)) {
