@@ -3,15 +3,23 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"build": "vite build",
+		"dev": "vite",
+		"prestart": "npm run build",
 		"start": "node src/server.js",
-		"server": "nodemon -L --watch src --ext js src/server.js"
+		"preserver": "npm run build",
+		"server": "nodemon -L --watch src --ext js src/server.js",
+		"test": "npm run build && node --test"
 	},
 	"dependencies": {
 		"express": "^4.18.2",
-		"mongodb": "^5.0.0"
+		"mongodb": "^5.0.0",
+		"react": "^19.0.0",
+		"react-dom": "^19.0.0"
 	},
 	"devDependencies": {
 		"nodemon": "^3.0.3",
-		"prettier": "^3.2.4"
+		"prettier": "^3.2.4",
+		"vite": "^6.1.0"
 	}
 }

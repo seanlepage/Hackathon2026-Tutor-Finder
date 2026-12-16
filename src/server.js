@@ -1,30 +1,8 @@
-import express from "express";
-import studentRouter from "./router.js";
+import app from "./app.js";
 import { initDB } from "./model.js";
-import eventsRouter from "./events.router.js";
 import { initEventsDB } from "./events.model.js";
 
-const app = express();
 const port = process.env.PORT || 3000;
-
-// Middleware to parse incoming JSON requests
-app.use(express.json());
-
-// Serve frontend files from public/
-app.use(express.static("public"));
-
-/**
- * Indicate the router for the endpoint.
- */
-app.use("/students", studentRouter);
-app.use("/events", eventsRouter);
-
-/**
- * handles undefined endpoint.
- */
-app.use((req, res) => {
-	res.status(404).json({ message: "Resource not found" });
-});
 
 /**
  * Starts the Express server and listens on the specified port only after DB is ready.
