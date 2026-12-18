@@ -1,13 +1,54 @@
 # JAC-OFT (Tutor Finder)
 
-A tutoring site for finding tutors, requesting sessions, and managing availability.
-The frontend uses React and Vite; the API uses Express and MongoDB.
+## Project overview
 
-JAC-OFT started as a hackathon project and has continued to evolve over time.
-See the [Devpost project](https://devpost.com/software/jac-oft#updates) for its
-original submission and updates.
-During the hackathon, we applied for the Best MongoDB App and Most Creative
-Domain Name challenges.
+JAC-OFT is a tutoring marketplace for John Abbott College students and tutors.
+It helps students discover tutors by subject, tutoring format, hourly cost, and
+ratings, then request a session at a convenient time. Tutors can publish
+subjects and availability, manage their open slots, and accept or cancel
+booking requests. The project brings the search, scheduling, and account
+management workflows together in one place, reducing the need to coordinate
+between separate listings or messages.
+
+The frontend is built with React and Vite, while the API uses Express and
+MongoDB. The app is mainly intended as a practical demo of a campus tutoring
+service, for example for students and tutors trying the scheduling workflow or
+for developers learning how the React, API, and database layers work together.
+
+## Purpose and context
+
+JAC-OFT started as a hackathon project to address the challenge of finding
+qualified, affordable tutoring help and making tutoring availability easier to
+manage. It was created for the John Abbott College community and is designed
+around the needs of both sides of a tutoring relationship:
+
+- **Students** can browse tutor profiles, filter and sort results, receive
+  recommendations, rate tutors, and track their appointments.
+- **Tutors** can create an account, describe their subjects and teaching
+  format, post availability slots, and review bookings.
+
+The project also works as a full-stack prototype: it demonstrates user roles,
+MongoDB-backed profiles and sessions, online and in-person booking, local
+application routing, and an AI-assisted recommendation flow.
+
+See the [Devpost project](https://devpost.com/software/jac-oft#updates) for the
+original hackathon submission and its updates. The team applied for the Best
+MongoDB App and Most Creative Domain Name challenges.
+
+## Other details
+
+- Accounts can be created for a student role, a tutor role, or both roles.
+- Tutor searches can be filtered by subject, online or in-person format, and
+  maximum hourly cost.
+- Booking requests remain pending until a tutor accepts them. Tutors can also
+  create open availability slots that students may claim.
+- When `GEMINI_API_KEY` is configured, Gemini can recommend tutors based on a
+  student's subject, budget, and format preferences. A local recommendation
+  fallback is used when Gemini is unavailable or not configured.
+- The repository includes an empty-database seed flow for sample tutor accounts
+  and a VS Code dev container with Node.js and MongoDB.
+- This project is a hackathon and demonstration application, not a production
+  service.
 
 This project is intended for demos, not production use. Use sample data and
 avoid real passwords or sensitive information.
